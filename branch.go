@@ -3,6 +3,7 @@ package main
 import (
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"kero/internal/proto"
@@ -13,9 +14,9 @@ import (
 // gitChip is a pane's branch and its changes since HEAD, after its title:
 // a click shows the Changes tab and the diffs. In a narrow pane, whose header the
 // title and its controls fill, it shows its counts alone, or nothing.
-func (a *App) gitChip(c *ui.Context, pal *palette, s *proto.Session, p *proto.Pane) {
+func (a *App) gitChip(pal *palette, s *proto.Session, p *proto.Pane) {
 	g := p.Git
-	room := a.paneRef("card-" + p.ID).Bounds(c).W
+	room := a.paneRef("card-" + p.ID).Bounds().W
 	if room > 0 && room < 320 {
 		return
 	}
@@ -23,26 +24,31 @@ func (a *App) gitChip(c *ui.Context, pal *palette, s *proto.Session, p *proto.Pa
 	summary := gitSummary(g)
 	// It gives up its room before the title does: its branch shrinks
 	// first, down to its counts.
-	b := ui.ButtonBase(c.Key("git")).Height(24).Padding(0, 8).Gap(5).Radius(7).AlignItems(ui.Center).Shrink(8).
+	b := ui.ButtonBase().Key("git").Style(style.Height(24), style.Padding(0, 8), style.Gap(5), style.Radius(7), style.Align(style.Center), style.Shrink(8)).
 		Label(summary).Tooltip(summary + "\n" + a.tip(locales.GitShowChanges(), "changes.toggle"))
-	if b.Hovered() || a.prefs.Side == sideChanges {
-		b.Background(pal.rowHover)
+	b.Style(style.Hover(style.Background(pal.rowHover)))
+	if a.prefs.Side == sideChanges {
+		b.Style(style.Background(pal.rowHover))
 	}
 	b.Children(func() {
-		ui.Icon(c, branchIcon).Size(12, 12).TextColor(pal.textFaint).Shrink(0)
+		// TODO(mygo 1.0): .TextColor(pal.textFaint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Icon(branchIcon).Style(style.Width(12), style.Height(12), style.TextColor(pal.textFaint), style.NoShrink(true))
 		if compact && g.Files > 0 {
-			a.lineCounts(c, pal, g.Added, g.Removed, 12)
+			a.lineCounts(pal, g.Added, g.Removed, 12)
 			return
 		}
-		ui.Text(c, branchName(g)).FontSize(12.5).TextColor(pal.textMuted).SingleLine().Ellipsis("…").MinWidth(0).MaxWidth(180)
+		// TODO(mygo 1.0): .TextColor(pal.textMuted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(branchName(g)).Style(style.FontSize(12.5), style.TextColor(pal.textMuted), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.MaxWidth(180))
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if st := gitState(g.State); st != "" {
-			ui.Text(c, st).FontSize(12).TextColor(pal.attention).SingleLine().Shrink(0)
+			// TODO(mygo 1.0): .TextColor(pal.attention) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(st).Style(style.FontSize(12), style.TextColor(pal.attention), style.SingleLine(true), style.NoShrink(true))
 		}
-		a.lineCounts(c, pal, g.Added, g.Removed, 12)
+		a.lineCounts(pal, g.Added, g.Removed, 12)
 	})
-	if b.Clicked() {
+	b.OnClick(func() {
 		a.defer_(func() { a.toggleSide(sideChanges) })
-	}
+	})
 }
 
 // branchName is a worktree's branch, or its commit while detached.

@@ -3,6 +3,7 @@ package main
 import (
 	"slices"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"kero/internal/proto"
@@ -103,26 +104,35 @@ func (a *App) projectTarget(grp ui.Element, g group, at int) {
 	if here < 0 {
 		return
 	}
-	if d, over := ui.DragOver[projectDrag](grp); over && d.host == g.host {
-		if _, y, in := grp.PointerPosition(); in {
-			place := here
-			if y > grp.Bounds().H/2 {
-				place++
-			}
-			from := slices.Index(ids, d.id)
-			// Where it is already shows nothing.
-			if from >= 0 && place != from && place != from+1 {
-				a.projMove.at = place
-			}
+	grp.OnDragMove(func(d projectDrag, at ui.Point) {
+		if d.host != g.host {
+			return
 		}
-	}
-	if d, ok := ui.Drop[projectDrag](grp); ok && d.host == g.host && at >= 0 {
+		place := here
+		if at.Y-grp.Bounds().Y > grp.Bounds().H/2 {
+			place++
+		}
+		from := slices.Index(ids, d.id)
+		// Where it is already shows nothing.
+		if from >= 0 && place != from && place != from+1 {
+			a.projMove.at = place
+		}
+	})
+	grp.OnDragOver(func(d projectDrag, over bool) {
+		if !over && d.host == g.host {
+			a.projMove.at = -1
+		}
+	})
+	grp.OnDrop(func(d projectDrag, _ ui.Point) {
+		if d.host != g.host || at < 0 {
+			return
+		}
 		from := slices.Index(ids, d.id)
 		if from >= 0 {
 			id, to := d.id, insertionIndex(from, at)
 			a.defer_(func() { a.moveProject(id, to) })
 		}
-	}
+	})
 }
 
 // projectMenu adds the project's menu its moves among its host's projects.
@@ -135,33 +145,34 @@ func (a *App) projectMenu(m *ui.Menu, g group) {
 	}
 	last := len(ids) - 1
 	m.Submenu(locales.SidebarMove(), func(m *ui.Menu) {
-		if m.Item(locales.SidebarMoveUp()).Disabled(i == 0).Chosen() {
+		m.Item(locales.SidebarMoveUp()).Disabled(i == 0).OnClick(func() {
 			a.moveProject(id, i-1)
-		}
-		if m.Item(locales.SidebarMoveDown()).Disabled(i == last).Chosen() {
+		})
+		m.Item(locales.SidebarMoveDown()).Disabled(i == last).OnClick(func() {
 			a.moveProject(id, i+1)
-		}
+		})
 		m.Separator()
-		if m.Item(locales.SidebarMoveToTop()).Disabled(i == 0).Chosen() {
+		m.Item(locales.SidebarMoveToTop()).Disabled(i == 0).OnClick(func() {
 			a.moveProject(id, 0)
-		}
-		if m.Item(locales.SidebarMoveToBottom()).Disabled(i == last).Chosen() {
+		})
+		m.Item(locales.SidebarMoveToBottom()).Disabled(i == last).OnClick(func() {
 			a.moveProject(id, last)
-		}
+		})
 	})
 }
 
 // insertionLine shows, in a group of the host whose project is dragged,
 // the place the project would go to: a line in the gap above the group, or
 // below the host's last.
-func (a *App) insertionLine(c *ui.Context, pal *palette, g group, gi, at int) {
+func (a *App) insertionLine(pal *palette, g group, gi, at int) {
 	ids := a.hostProjects(g.host)
 	here := slices.Index(ids, g.project.ID)
 	if here < 0 {
 		return
 	}
 	line := func() ui.Element {
-		return ui.Box(c.Key("insertion")).Absolute().Left(4).Right(4).Height(2).Radius(1).PassThrough().Background(pal.accent)
+		// TODO(mygo 1.0): .Background(pal.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		return ui.Box().Key("insertion").Style(s.Position(s.Absolute), s.Left(4), s.Right(4), s.Height(2), s.Radius(1), s.Background(pal.accent)).PassThrough(true)
 	}
 	switch {
 	case at == here:
@@ -170,8 +181,8 @@ func (a *App) insertionLine(c *ui.Context, pal *palette, g group, gi, at int) {
 		if gi == 0 {
 			top = 2
 		}
-		line().Top(top/2 - 1)
+		line().Style(s.Top(top/2 - 1))
 	case at == len(ids) && here == len(ids)-1:
-		line().Bottom(-10)
+		line().Style(s.Bottom(-10))
 	}
 }

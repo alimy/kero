@@ -3,6 +3,7 @@ package main
 import (
 	"testing"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -36,18 +37,24 @@ func TestHandlePressGivesKeyboardBack(t *testing.T) {
 	s.Panes[0].URL = "https://example.com" // the pane the user is in is a browser
 	a.focus["s1"] = "a"
 	h := a.paneRef("a")
-	h.Focus()
-	var c *ui.Context
-	tt := ui.NewTester(func(ctx *ui.Context) {
-		c = ctx
-		ui.Column(ctx).Children(func() {
-			ui.Box(ctx.Key("pane")).Size(60, 60).Bind(h)
-			grip := ui.Box(ctx.Key("grip")).Size(20, 20).Label("grip")
-			a.handlePress("div", grip)
+	tt := ui.NewTester(func() {
+		ui.Column().Children(func() {
+			ui.Box().Key("pane").Style(style.Width(60), style.Height(60)).Ref(h)
+			grip := ui.Box().Key("grip").Style(style.Width(20), style.Height(20)).Label("grip")
+			grip.OnPointer(func(ev ui.PointerEvent) {
+				switch ev.Kind {
+				case ui.PointerPress:
+					a.handlePress("div", true)
+				case ui.PointerRelease:
+					a.handlePress("div", false)
+				}
+			})
 		})
 	}, 200, 200)
 	tt.Frame()
-	if !h.FocusWithin(c) {
+	h.Focus()
+	tt.Frame()
+	if !h.FocusWithin() {
 		t.Fatal("the pane does not have the keyboard")
 	}
 	r, ok := tt.Find("grip")
@@ -56,16 +63,16 @@ func TestHandlePressGivesKeyboardBack(t *testing.T) {
 	}
 	x, y := r.X+r.W/2, r.Y+r.H/2
 	// The press takes the keyboard from the page.
-	tt.Press(x, y)
+	press(tt, x, y)
 	tt.Frame()
-	if h.FocusWithin(c) {
+	if h.FocusWithin() {
 		t.Fatal("the press did not take the keyboard from the page")
 	}
 	// The pointer lets go, with no drag in between: the page has the
 	// keyboard again.
-	tt.Release(x, y)
+	release(tt, x, y)
 	tt.Frame()
-	if !h.FocusWithin(c) {
+	if !h.FocusWithin() {
 		t.Fatal("the page did not get the keyboard back")
 	}
 }

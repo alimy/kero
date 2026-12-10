@@ -3,6 +3,7 @@ package main
 import (
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"kero/internal/proto"
@@ -15,6 +16,7 @@ import (
 // with p.
 type worktreeAsk struct {
 	open   bool
+	create bool
 	branch string
 	host   *host
 	p      proto.CreateParams
@@ -40,39 +42,39 @@ func (a *App) newWorktreeSession() {
 	a.wtAsk = &worktreeAsk{open: true, host: h, p: p}
 }
 
-func (a *App) worktreeView(c *ui.Context, pal *palette) {
+func (a *App) worktreeView(pal *palette) {
 	w := a.wtAsk
 	if w == nil {
 		return
 	}
-	create := false
-	ui.DialogBase(c.Key("worktree"), &w.open, func(backdrop, panel ui.Element) {
-		backdrop.Background(pal.overlay)
-		floating(panel.Width(420).Padding(22).Gap(8).Radius(14).Background(pal.popover), pal).Label(locales.WorktreeTitle())
-		ui.Text(c, locales.WorktreeTitle()).FontSize(15).FontWeight(650).TextColor(pal.text)
+	a.dialog(&w.open, func(backdrop, panel ui.Element) {
+		backdrop.Style(style.Background(pal.overlay))
+		floating(panel.Style(style.Width(420), style.Padding(22), style.Gap(8), style.Radius(14), style.Background(pal.popover)), pal).Label(locales.WorktreeTitle())
+		// TODO(mygo 1.0): .TextColor(pal.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(locales.WorktreeTitle()).Style(style.FontSize(15), style.FontWeight(650), style.TextColor(pal.text))
 		detail := locales.WorktreeDetailDefault()
 		if w.p.Base == "HEAD" {
 			detail = locales.WorktreeDetailCurrent()
 		}
-		ui.Text(c, detail).FontSize(13).TextColor(pal.textMuted).LineHeight(1.4)
-		ui.Row(c).Margin(8, 0, 0, 0).Children(func() {
-			in := textField(c, "branch", &w.branch, locales.WorktreeBranch(), 0, pal)
+		// TODO(mygo 1.0): .TextColor(pal.textMuted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(detail).Style(style.FontSize(13), style.TextColor(pal.textMuted), style.LineHeight(1.4))
+		ui.Row().Style(style.Margin(8, 0, 0, 0)).Children(func() {
+			in := textField("branch", &w.branch, locales.WorktreeBranch(), 0, pal)
 			in.AutoFocus()
-			if in.Submitted() {
-				create = true
-			}
+			in.OnSubmit(func() {
+				w.create = true
+				a.bump()
+			})
 		})
-		ui.Row(c).Gap(8).Justify(ui.End).Margin(14, 0, 0, 0).Children(func() {
-			if button(c, "cancel", locales.CommonCancel(), "esc", false, pal) {
-				w.open = false
-			}
-			if button(c, "ok", locales.WorktreeCreate(), "↩", true, pal) {
-				create = true
-			}
+		ui.Row().Style(style.Gap(8), style.Justify(style.End), style.Margin(14, 0, 0, 0)).Children(func() {
+			a.button("cancel", locales.CommonCancel(), "esc", false, pal, func() { w.open = false })
+			a.button("ok", locales.WorktreeCreate(), "↩", true, pal, func() { w.create = true })
 		})
 	})
-	if branch := strings.TrimSpace(w.branch); create && branch != "" {
+
+	if branch := strings.TrimSpace(w.branch); w.create && branch != "" {
 		w.open = false
+		w.create = false
 		w.p.Worktree = branch
 		a.create(w.host, w.p, w.p.Project)
 	}

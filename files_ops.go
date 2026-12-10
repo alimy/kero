@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"kero/internal/proto"
@@ -64,29 +65,35 @@ func (a *App) startRenameEntry(s *proto.Session, pane string, it fileItem) {
 }
 
 // nameRow is the field the user types a name in, in the tree.
-func (a *App) nameRow(c *ui.Context, pal *palette, it fileItem) {
+func (a *App) nameRow(pal *palette, it fileItem) {
 	fs := &a.side.files
 	e := fs.edit
-	row := treeRow(c, pal, it.depth, true)
+	row := treeRow(pal, it.depth, true)
 	row.Children(func() {
-		ui.Box(c).Size(9, 9).Shrink(0)
+		ui.Box().Style(style.Width(9), style.Height(9), style.NoShrink(true))
 		// The icon of the name as typed.
-		fileIconImage(c, pal, strings.TrimSpace(e.name), e.op == editNewFolder || e.op == editRename && e.dirEnt, false)
-		in := ui.TextInputBase(c.Key("name"), &e.name).Grow(1).MinWidth(0).FontSize(12.5).AutoFocus().Label(it.Name)
-		switch {
-		case in.Shortcut(0, ui.KeyEscape):
+		fileIconImage(pal, strings.TrimSpace(e.name), e.op == editNewFolder || e.op == editRename && e.dirEnt, false)
+		name := ui.NewSignal(e.name)
+		in := ui.TextInputBase(name)
+		in.Key("name")
+		in.Style(style.Grow(1), style.MinWidth(0), style.FontSize(12.5))
+		in.AutoFocus()
+		in.Label(it.Name)
+		in.OnChange(func() { e.name = name.Peek() })
+		in.OnShortcut(0, ui.KeyEscape, func() {
 			fs.edit = nil
-		case in.Submitted():
-			a.commitName()
-		case !in.Focused() && !in.Pressed() && in.Valid():
-			// Leaving it makes the entry, once it took the focus.
-			if e.frames < 3 {
-				e.frames++
-				c.Invalidate()
-			} else {
+			a.bump()
+		})
+		in.OnSubmit(func() {
+			if fs.edit == e {
 				a.commitName()
 			}
-		}
+		})
+		in.OnFocus(func(on bool) {
+			if !on && fs.edit == e {
+				a.commitName()
+			}
+		})
 	})
 }
 
@@ -264,39 +271,40 @@ func (a *App) deleteEntry(h *host, it fileItem) {
 func (a *App) entryMenu(m *ui.Menu, s *proto.Session, pane string, it fileItem) {
 	h := a.hostOf(pane)
 	if !h.remote() {
-		if m.Item(locales.FilesOpenDefault()).Chosen() {
+		m.Item(locales.FilesOpenDefault()).OnClick(func() {
 			openPath(it.path)
-		}
-		if m.Item(locales.FilesRevealIn(fileManager())).Chosen() {
+		})
+		m.Item(locales.FilesRevealIn(fileManager())).OnClick(func() {
 			revealPath(it.path)
-		}
+		})
 		m.Separator()
 	}
-	if m.Item(locales.FilesCopyPath()).Chosen() {
-		a.copyText = it.path
-	}
-	if m.Item(locales.FilesCopyRelPath()).Chosen() {
-		a.copyText = it.rel
-	}
+	// TODO(mygo 1.0): this handler changes a.copyText, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+	m.Item(locales.FilesCopyPath()).OnClick(func() {
+		a.copy(it.path)
+	})
+	m.Item(locales.FilesCopyRelPath()).OnClick(func() {
+		a.copy(it.rel)
+	})
 	m.Separator()
-	if m.Item(locales.FilesSendToAgent()).Chosen() {
+	m.Item(locales.FilesSendToAgent()).OnClick(func() {
 		a.insertPath(s.ID, pane, fileDrag{host: h.name, path: it.path})
-	}
+	})
 	dir, rel := it.parent, it.parentRel
 	if it.Dir {
 		dir, rel = it.path, it.rel
 	}
-	if m.Item(locales.FilesNewFile()).Chosen() {
+	m.Item(locales.FilesNewFile()).OnClick(func() {
 		a.startCreate(s, pane, dir, rel, false)
-	}
-	if m.Item(locales.FilesNewFolder()).Chosen() {
+	})
+	m.Item(locales.FilesNewFolder()).OnClick(func() {
 		a.startCreate(s, pane, dir, rel, true)
-	}
+	})
 	m.Separator()
-	if m.Item(locales.FilesRename()).Chosen() {
+	m.Item(locales.FilesRename()).OnClick(func() {
 		a.startRenameEntry(s, pane, it)
-	}
-	if m.Item(locales.FilesDeleteItem()).Chosen() {
+	})
+	m.Item(locales.FilesDeleteItem()).OnClick(func() {
 		a.askDelete(pane, it)
-	}
+	})
 }

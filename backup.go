@@ -90,6 +90,9 @@ type backupState struct {
 	// said once, not once a second.
 	said    string
 	changed time.Time
+	// timer says a bump is already scheduled, so rebuilding the view does
+	// not schedule another one for the same backup.
+	timer bool
 }
 
 // loadBackup reads the viewers and the edits the app left as it last
@@ -212,19 +215,21 @@ func (a *App) backupSig() string {
 }
 
 // backupEdits writes the backup once what it is of changed, and the user
-// paused for backupDelay.
-func (a *App) backupEdits(c *ui.Context) {
+// paused for backupDelay. It says whether a failure was said, which the
+// window builds to show.
+func (a *App) backupEdits() bool {
+	c := ui.Current()
 	bs := &a.side.backup
 	sig := a.backupSig()
 	if sig != bs.sig {
 		bs.sig, bs.changed = sig, c.Now()
 	}
 	if sig == bs.written {
-		return
+		return false
 	}
 	if wait := backupDelay - c.Now().Sub(bs.changed); wait > 0 {
-		c.After(wait)
-		return
+		a.backupLater(wait)
+		return false
 	}
 	if err := writeBackup(a.backupNow()); err != nil {
 		// Nothing was written, so the backup is still owed: another
@@ -235,11 +240,27 @@ func (a *App) backupEdits(c *ui.Context) {
 			bs.said = err.Error()
 			a.toast(locales.ToastBackupFailed(err.Error()))
 		}
-		c.After(backupDelay)
-		return
+		a.backupLater(backupDelay)
+		return true
 	}
 	bs.said = ""
 	bs.written = sig
+	return false
+}
+
+// backupLater asks for another look at the backup after d, once.
+func (a *App) backupLater(d time.Duration) {
+	bs := &a.side.backup
+	if bs.timer {
+		return
+	}
+	bs.timer = true
+	ui.Current().After(d, func() {
+		bs.timer = false
+		if a.backupEdits() {
+			a.bump()
+		}
+	})
 }
 
 // writeBackup writes the backup: small, the texts the user edited alone,

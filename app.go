@@ -116,13 +116,18 @@ type App struct {
 	ads        adBlock              // what their pages block
 	icons      favicons             // and the icons they show
 	lru        []string
-	refs       map[string]*ui.Handle // panes' terminals, and splits, by id
-	focus      map[string]string     // the pane the user is in, by session
-	keyPane    string                // the pane that has the keyboard
-	layoutDrag struct {              // the split whose divider is dragged
+	refs       map[string]*ui.Element // panes' terminals, and splits, by id
+	focus      map[string]string      // the pane the user is in, by session
+	keyPane    string                 // the pane that has the keyboard
+	layoutDrag struct {               // the split whose divider is dragged
 		session, split string
 		ratio          float64 // where the pointer puts it, past its bounds
+		x, y           float32 // where the drag began, in the window
 	}
+	// layoutRatios keep a split's ratio while the divider drags it: the
+	// view reads them, so that the drag does not rebuild what captures
+	// the pointer.
+	layoutRatios map[string]*ui.Signal[float32]
 	// pressHandle is the drag handle the pointer is pressing: it took the
 	// keyboard from the pane the user is in, and gives it back when the
 	// pointer lets go (#398).
@@ -155,9 +160,17 @@ type App struct {
 	skillsAt     time.Time
 	sideDrag     float32 // the width as a drag of the sidebar's edge began
 	pendingToast string
+	// focusViewerPending asks the view to give the viewer the keyboard once
+	// it is built: a click opens it before the card it shows exists.
+	focusViewerPending bool
 	// later are actions that change what the view is building, run once
 	// it is built.
 	later []func()
+	// afterPending are the bumpLater timers that wait, by window and call
+	// site, so that rebuilding a view does not schedule another one.
+	afterPending map[string]bool
+	// rev asks the windows to rebuild their views after state changed.
+	rev *ui.Signal[int]
 
 	// Focus follows the mouse: the pane the pointer went into, and where
 	// the pointer was last over a pane, in the window.
@@ -199,7 +212,7 @@ type confirmation struct {
 
 func newApp() *App {
 	a := &App{terms: map[string]*termEntry{}, webs: map[string]*webEntry{}, statuses: map[string]proto.Status{}, active: true, focused: true,
-		refs: map[string]*ui.Handle{}, focus: map[string]string{}, arrived: map[string]bool{}}
+		refs: map[string]*ui.Element{}, focus: map[string]string{}, arrived: map[string]bool{}, rev: ui.NewSignal(0)}
 	a.loadPrefs()
 	a.loadBackup()
 	a.set = settings.Load()
@@ -908,6 +921,17 @@ func (a *App) termOptions(id string, conn *gated) terminal.Options {
 			return false
 		},
 		OpenLink: func(link string) bool { return a.openLink(id, link) },
+		// The view runs once and reads HoveredLink, and the find bar's
+		// count, as it builds: a change to either builds it anew.
+		OnHoverLink: func(string, bool, ui.Rect) { a.bump() },
+		OnSearch: func(terminal.SearchStatus) {
+			// The bar's input is made anew as the view follows the
+			// search: keep the keyboard there.
+			if a.find.pane == id {
+				a.find.focus = true
+			}
+			a.bump()
+		},
 		// An image alone on the clipboard pastes as the path of a file
 		// with it, which agents take as an image they attach.
 		OnPaste: func(d transfer.Data) bool { return a.pasteImage(id, d) },
@@ -916,7 +940,7 @@ func (a *App) termOptions(id string, conn *gated) terminal.Options {
 			if by == terminal.CopySelect {
 				a.toast(locales.ToastCopiedToClipboard())
 				if a.win != nil {
-					a.win.Invalidate()
+					a.bump()
 				}
 			}
 		},
@@ -1050,15 +1074,7 @@ func (a *App) apply(s settings.Settings, save bool) error {
 	if !slices.Equal(old.Hosts, s.Hosts) && a.win != nil {
 		a.syncHosts()
 	}
-	if a.win != nil {
-		a.win.Invalidate()
-	}
-	if a.setWin != nil {
-		a.setWin.Invalidate()
-	}
-	if a.quick.win != nil {
-		a.quick.win.Invalidate()
-	}
+	a.bump()
 	return saveErr
 }
 
@@ -1132,7 +1148,7 @@ func (a *App) reloadConfig() {
 			a.toast(locales.ToastConfigProblems(len(problems)))
 		}
 		if a.setWin != nil {
-			a.setWin.Invalidate()
+			a.bump()
 		}
 	})
 }
@@ -1250,7 +1266,7 @@ func (a *App) cliInstallResult(fromSettings bool, msg string) {
 	if fromSettings && a.setWin != nil {
 		a.refreshAgents()
 		a.ss.toast = msg
-		a.setWin.Invalidate()
+		a.bump()
 		return
 	}
 	a.toast(msg)
@@ -1640,6 +1656,7 @@ func (a *App) jumpToAttention() {
 func (a *App) toggleSidebar() {
 	a.prefs.SidebarHidden = !a.prefs.SidebarHidden
 	a.savePrefs()
+	a.bump()
 }
 
 // toggleSessionPanes shows or hides the panes of a split session under

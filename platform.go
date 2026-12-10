@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"kero/locales"
@@ -124,12 +125,12 @@ const controlsW = 3*28 + 2*2
 // windowControls are a window's minimize, maximize and close buttons, as
 // Kero draws them (ownControls), at the right of a header: the Settings
 // window's. The main window's are over its corner (mainControls).
-func windowControls(c *ui.Context, pal *palette, w *mygo.Window) {
+func windowControls(pal *palette, w *mygo.Window) {
 	if !showControls || w == nil {
 		return
 	}
-	ui.Row(c.Key("window-controls")).Gap(2).AlignItems(ui.Center).Shrink(0).Margin(0, 0, 0, 6).Children(func() {
-		controlButtons(c, pal, w)
+	ui.Row().Key("window-controls").Style(s.Gap(2), s.Align(s.Center), s.NoShrink(true), s.Margin(0, 0, 0, 6)).Children(func() {
+		controlButtons(pal, w)
 	})
 }
 
@@ -139,12 +140,12 @@ func windowControls(c *ui.Context, pal *palette, w *mygo.Window) {
 // window. edge is the right padding of the cards' column, which comes to
 // nothing as the sidebar shows, the controls moving with it; the headers
 // under them keep room for them (controlsRoom, rightSidebar).
-func (a *App) mainControls(c *ui.Context, pal *palette, edge float32) {
+func (a *App) mainControls(pal *palette, edge float32) {
 	if !showControls || a.win == nil {
 		return
 	}
-	ui.Row(c.Key("main-controls")).Absolute().Right(edge + 10).Top(barMid - 13).Gap(2).AlignItems(ui.Center).DragWindow().Children(func() {
-		controlButtons(c, pal, a.win)
+	ui.Row().Key("main-controls").Style(s.Position(s.Absolute), s.Right(edge+10), s.Top(barMid-13), s.Gap(2), s.Align(s.Center)).DragWindow().Children(func() {
+		controlButtons(pal, a.win)
 	})
 }
 
@@ -152,29 +153,38 @@ func (a *App) mainControls(c *ui.Context, pal *palette, edge float32) {
 // right, whose gap is gap, for the window controls over it (mainControls),
 // as far as they come over the header: less as the right sidebar comes
 // in beside the card, and none once the sidebar is wider than they are.
-func (a *App) controlsRoom(c *ui.Context, gap float32) {
+func (a *App) controlsRoom(gap float32) {
 	if !showControls || a.win == nil {
 		return
 	}
 	// The gap before the room is in it: it narrows to nothing too.
 	w := max(controlsW+6+gap-a.side.barW, 0)
-	ui.Box(c.Key("controls-room")).Width(w).Shrink(0).Margin(0, 0, 0, -gap)
+	// TODO(mygo 1.0): .Width(w) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Box().Key("controls-room").Style(s.Width(w), s.NoShrink(true), s.Margin(0, 0, 0, -gap))
 }
 
 // underControls tells that the pointer is over the window controls, over
 // the header of card, w wide, at the window's top right: as they were the
 // header's own, they keep its pane hovered, its buttons shown.
-func underControls(card ui.Element, w float32) bool {
+func underControls(card ui.Element, w float32) *ui.Signal[bool] {
+	over := ui.NewSignal(false)
 	if !showControls {
-		return false
+		return over
 	}
-	x, y, in := card.PointerPosition()
-	return in && y < headerH && x >= w-(controlsW+10)
+	card.OnPointerMove(func(x, y float32) {
+		over.Set(y < headerH && x >= w-(controlsW+10))
+	})
+	card.OnHover(func(in bool) {
+		if !in {
+			over.Set(false)
+		}
+	})
+	return over
 }
 
 // controlButtons are the window controls' buttons.
-func controlButtons(c *ui.Context, pal *palette, w *mygo.Window) {
-	iconButton(c, "minimize", minimizeIcon, locales.WindowMinimize(), pal, w.Minimize)
+func controlButtons(pal *palette, w *mygo.Window) {
+	iconButton("minimize", minimizeIcon, locales.WindowMinimize(), pal, w.Minimize)
 	// The system's maximize button for the pointer, which brings
 	// Windows 11's snap layouts as it rests there: no tooltip over them.
 	maximized := w.IsMaximized()
@@ -182,26 +192,22 @@ func controlButtons(c *ui.Context, pal *palette, w *mygo.Window) {
 	if maximized {
 		label, svg = locales.WindowRestore(), restoreIcon
 	}
-	m := ui.ButtonBase(c.Key("maximize")).Size(28, 26).Radius(6).Center().TextColor(pal.textMuted).Label(label).MaximizeButton()
-	if m.Pressed() {
-		m.Background(pal.rowHover.Alpha(0.12))
-	} else if m.Hovered() {
-		m.Background(pal.rowHover).TextColor(pal.text)
-	}
-	m.Children(func() { ui.Icon(c, svg).Size(16, 16) })
-	if m.Clicked() {
+	// TODO(mygo 1.0): .TextColor(pal.textMuted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	m := ui.ButtonBase().Key("maximize").Style(s.Width(28), s.Height(26), s.Radius(6), s.Align(s.Center), s.Justify(s.Center), s.TextColor(pal.textMuted)).Label(label).MaximizeButton()
+	m.Style(s.Hover(s.Background(pal.rowHover), s.TextColor(pal.text)), s.Pressed(s.Background(pal.rowHover.Alpha(0.12))))
+	m.Children(func() { ui.Icon(svg).Style(s.Width(16), s.Height(16)) })
+	m.OnClick(func() {
 		if maximized {
 			w.Unmaximize()
 		} else {
 			w.Maximize()
 		}
-	}
-	b := ui.ButtonBase(c.Key("close-window")).Size(28, 26).Radius(6).Center().TextColor(pal.textMuted).Label(locales.CommonClose()).Tooltip(locales.CommonClose())
-	if b.Hovered() || b.Pressed() {
-		b.Background(pal.danger).TextColor(ui.RGB(255, 255, 255))
-	}
-	b.Children(func() { ui.Icon(c, closeIcon).Size(16, 16) })
-	if b.Clicked() {
+	})
+	// TODO(mygo 1.0): .TextColor(pal.textMuted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	b := ui.ButtonBase().Key("close-window").Style(s.Width(28), s.Height(26), s.Radius(6), s.Align(s.Center), s.Justify(s.Center), s.TextColor(pal.textMuted)).Label(locales.CommonClose()).Tooltip(locales.CommonClose())
+	b.Style(s.Hover(s.Background(pal.danger), s.TextColor(s.RGB(255, 255, 255))), s.Pressed(s.Background(pal.danger), s.TextColor(s.RGB(255, 255, 255))))
+	b.Children(func() { ui.Icon(closeIcon).Style(s.Width(16), s.Height(16)) })
+	b.OnClick(func() {
 		w.Close()
-	}
+	})
 }

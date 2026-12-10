@@ -124,6 +124,7 @@ func (a *App) run(id string, args map[string]string) {
 	case quickAction:
 		a.toggleQuick()
 	}
+	a.bump()
 	if a.win != nil {
 		a.win.Invalidate()
 	}

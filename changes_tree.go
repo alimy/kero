@@ -3,6 +3,7 @@ package main
 import (
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"kero/internal/proto"
@@ -83,7 +84,7 @@ func treeItems(nodes []*treeNode, closed func(dir string) bool) []treeItem {
 }
 
 // changesTree is the tree of the files the Changes tab lists.
-func (a *App) changesTree(c *ui.Context, pal *palette, s *proto.Session, cf *changesFrame) {
+func (a *App) changesTree(pal *palette, s *proto.Session, cf *changesFrame) {
 	ch := &a.side.changes
 	res, scope := cf.list, cf.scope
 	if ch.treeOf != res {
@@ -95,14 +96,19 @@ func (a *App) changesTree(c *ui.Context, pal *palette, s *proto.Session, cf *cha
 	// is at the top; at the end of the list, where the file chosen last
 	// may not come to the top, that one while it shows.
 	cur := ""
-	if ls := cf.ls; ls != nil {
+	ls := cf.ls
+	rows, heads := cf.rows, cf.heads
+	if ch.lastLs != nil {
+		ls, rows, heads = ch.lastLs, ch.lastRows, ch.lastHeads
+	}
+	if ls != nil {
 		first, last := ls.Visible()
-		if first >= 0 && first < len(cf.rows) {
-			cur = cf.rows[first].f.Path
+		if first >= 0 && first < len(rows) {
+			cur = rows[first].f.Path
 		}
 		if ch.picked != "" && ls.AtEnd() {
 			for i, f := range res.Files {
-				if f.Path == ch.picked && cf.heads[i] >= first && cf.heads[i] <= last {
+				if f.Path == ch.picked && heads[i] >= first && heads[i] <= last {
 					cur = f.Path
 				}
 			}
@@ -110,26 +116,20 @@ func (a *App) changesTree(c *ui.Context, pal *palette, s *proto.Session, cf *cha
 	}
 
 	if ch.treePlaces == nil {
-		ch.treePlaces = map[string]*ui.ListState{}
+		ch.treePlaces = map[string]*ui.ListElement[treeItem, treeKey]{}
 	}
-	tl := ch.treePlaces[scope]
-	if tl == nil {
-		tl = &ui.ListState{}
-		ch.treePlaces[scope] = tl
-	}
-	tl.Key = func(i int) any { return treeKey{items[i].path, items[i].file < 0} }
+	curIndex := -1
 	if cur != ch.current {
 		ch.current = cur
 		for i, it := range items {
 			if it.file >= 0 && it.path == cur {
-				tl.ScrollIntoView(i)
+				curIndex = i
 			}
 		}
 	}
-	ui.List(c.Key("tree"), tl, len(items), func(i int) {
-		it := items[i]
+	list := ui.List(items, func(it treeItem) treeKey { return treeKey{it.path, it.file < 0} }, func(it treeItem, row ui.ListRow) {
 		if it.file < 0 {
-			a.treeFolder(c, pal, it.name, it.path, it.depth, it.open, false, func() {
+			a.treeFolder(pal, it.name, it.path, it.depth, it.open, false, func() {
 				if ch.treeClosed == nil {
 					ch.treeClosed = map[string]bool{}
 				}
@@ -138,17 +138,19 @@ func (a *App) changesTree(c *ui.Context, pal *palette, s *proto.Session, cf *cha
 			return
 		}
 		f := res.Files[it.file]
-		a.treeFile(c, pal, it, f, f.Path == cur, func() {
+		a.treeFile(pal, it, f, f.Path == cur, func() {
 			ch.picked = f.Path
 			a.focusViewer()
-			if cf.ls != nil {
-				cf.ls.ScrollTo(cf.heads[it.file], ui.Start)
-				return
-			}
 			ch.reveal = f.Path
 			a.openView(s, sideChanges, nil)
 		})
-	}).Grow(1).MinHeight(0).Padding(0, 10, 16, 10)
+	})
+	list.Key("tree").Style(style.Grow(1), style.MinHeight(0), style.Padding(0, 10, 16, 10))
+	list.TrackScroll(a.treeScroll(scope))
+	ch.treePlaces[scope] = list
+	if curIndex >= 0 {
+		list.ScrollTo(curIndex, style.Start)
+	}
 }
 
 // treeKey is what a row of a tree is, as its list keeps its state by: a
@@ -160,61 +162,66 @@ type treeKey struct {
 
 // treeRow is a row of a tree, depth folders in, the one there chosen as
 // a session's row is.
-func treeRow(c *ui.Context, pal *palette, depth int, current bool) ui.Element {
-	row := ui.Row(c.Key("row")).Height(26).Padding(0, 8, 0, 6+12*float32(depth)).Gap(5).AlignItems(ui.Center).Radius(7)
+func treeRow(pal *palette, depth int, current bool) ui.Element {
+	row := ui.Row().Key("row").Style(style.Height(26), style.Padding(0, 8, 0, 6+12*float32(depth)), style.Gap(5), style.Align(style.Center), style.Radius(7))
 	if pal.dark {
 		// Room for the chosen row's edge in every row.
-		row.Border(1, ui.Transparent)
+		row.Style(style.BorderWidth(1), style.BorderColor(style.Transparent))
 	}
-	switch {
-	case current:
-		row.Background(pal.rowSelected)
+	if current {
+		row.Style(style.Background(pal.rowSelected))
 		chosen(row, pal)
-	case row.Hovered():
-		row.Background(pal.rowHover)
+	} else {
+		row.Style(style.Hover(style.Background(pal.rowHover)))
 	}
 	return row
 }
 
 // treeFolder is a folder of a tree, which a click folds or unfolds;
 // faded, it is one git ignores.
-func (a *App) treeFolder(c *ui.Context, pal *palette, name, tip string, depth int, open, faded bool, toggle func()) ui.Element {
-	row := treeRow(c, pal, depth, false).Tooltip(tip)
+func (a *App) treeFolder(pal *palette, name, tip string, depth int, open, faded bool, toggle func()) ui.Element {
+	row := treeRow(pal, depth, false).Tooltip(tip)
 	if faded {
-		row.Opacity(0.55)
+		row.Style(style.Opacity(0.55))
 	}
-	if row.Clicked() {
+	row.OnClick(func() {
 		toggle()
-	}
+		a.bump()
+	})
 	row.Children(func() {
-		chev := ui.Icon(c, chevronIcon).Size(9, 9).TextColor(pal.textFaint).Shrink(0)
-		chev.Rotate(chev.AnimateTo("turn", 90*b2f(open), ui.Snappy))
-		fileIconImage(c, pal, name, true, open)
-		ui.Text(c, name).FontSize(12.5).TextColor(pal.textMuted).SingleLine().Ellipsis("…").MinWidth(0)
+		// TODO(mygo 1.0): .TextColor(pal.textFaint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		chev := ui.Icon(chevronIcon).Style(style.Width(9), style.Height(9), style.TextColor(pal.textFaint), style.NoShrink(true))
+		chev.Style(style.Rotate(90*b2f(open)), ui.Animate(&ui.Transition{Animation: ui.Snappy, Pose: true}))
+		fileIconImage(pal, name, true, open)
+		// TODO(mygo 1.0): .TextColor(pal.textMuted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(name).Style(style.FontSize(12.5), style.TextColor(pal.textMuted), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
 	})
 	return row
 }
 
 // treeFile is a changed file of the tree: its icon, its name, and its
 // change as a letter in its color at the right, as VS Code shows them.
-func (a *App) treeFile(c *ui.Context, pal *palette, it treeItem, f proto.GitFile, current bool, pick func()) {
+func (a *App) treeFile(pal *palette, it treeItem, f proto.GitFile, current bool, pick func()) {
 	tip := f.Path
 	if f.OldPath != "" {
 		tip = f.OldPath + " → " + f.Path
 	}
-	row := treeRow(c, pal, it.depth, current).Tooltip(tip)
-	if row.Clicked() {
+	row := treeRow(pal, it.depth, current).Tooltip(tip)
+	row.OnClick(func() {
 		pick()
-	}
+		a.bump()
+	})
 	row.Children(func() {
-		ui.Box(c).Size(9, 9).Shrink(0)
-		fileIconImage(c, pal, it.name, false, false)
+		ui.Box().Style(style.Width(9), style.Height(9), style.NoShrink(true))
+		fileIconImage(pal, it.name, false, false)
 		fg := pal.text
 		if f.Status == "deleted" {
 			fg = pal.textMuted
 		}
-		ui.Text(c, it.name).FontSize(12.5).TextColor(fg).SingleLine().Ellipsis("…").MinWidth(0).Grow(1)
+		// TODO(mygo 1.0): .TextColor(fg) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(it.name).Style(style.FontSize(12.5), style.TextColor(fg), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Grow(1))
 		letter, col := a.statusLetter(pal, f.Status)
-		ui.Text(c, letter).FontSize(10.5).FontWeight(650).TextColor(col).SingleLine().Shrink(0)
+		// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(letter).Style(style.FontSize(10.5), style.FontWeight(650), style.TextColor(col), style.SingleLine(true), style.NoShrink(true))
 	})
 }

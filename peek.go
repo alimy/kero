@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"kero/internal/proto"
@@ -227,21 +228,30 @@ func (a *App) closePeek() {
 
 // peekView is the flyout's: the picture, with the file's name and the
 // picture's size in pixels under it. The system draws its shadow and edge.
-func (a *App) peekView(c *ui.Context) {
+func (a *App) peekView() {
 	a.looks()
-	pal := paletteFor(c)
-	c.Root().Background(ui.Transparent)
+	pal := paletteFor()
+	a.dynamic(func() { a.peekViewBody(pal) })
+}
+
+func (a *App) peekViewBody(pal *palette) {
+	c := ui.Current()
+	c.Root().Style(style.Background(style.Transparent))
 	bm := a.peek.bm
 	if bm == nil {
 		return
 	}
 	w, h := peekSize(bm)
 	pw, ph := bm.Size()
-	ui.Column(c).Fill().Padding(peekPad, peekPad, 0, peekPad).AlignItems(ui.Center).Radius(10).Background(pal.popover).Children(func() {
-		ui.Image(c, bm).Size(w, h).Fit(ui.Contain).Radius(5)
-		ui.Row(c).Height(peekCaption).AlignSelf(ui.Stretch).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, a.peek.name).FontSize(11.5).TextColor(pal.textMuted).SingleLine().Grow(1).MinWidth(0)
-			ui.Text(c, itoa(pw)+" × "+itoa(ph)).FontSize(11.5).FontFeatures("tnum").TextColor(pal.textFaint).SingleLine().Shrink(0)
+	// TODO(mygo 1.0): .Background(pal.popover) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(peekPad, peekPad, 0, peekPad), style.Align(style.Center), style.Radius(10), style.Background(pal.popover)).Children(func() {
+		// TODO(mygo 1.0): .Size(w) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Image(bm).Fit(ui.Contain).Style(style.Width(w), style.Height(h), style.Radius(5))
+		ui.Row().Style(style.Height(peekCaption), style.AlignSelf(style.Stretch), style.Gap(8), style.Align(style.Center)).Children(func() {
+			// TODO(mygo 1.0): .TextColor(pal.textMuted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(a.peek.name).Style(style.FontSize(11.5), style.TextColor(pal.textMuted), style.SingleLine(true), style.Grow(1), style.MinWidth(0))
+			// TODO(mygo 1.0): .TextColor(pal.textFaint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(itoa(pw)+" × "+itoa(ph)).Style(style.FontSize(11.5), style.FontFeatures("tnum"), style.TextColor(pal.textFaint), style.SingleLine(true), style.NoShrink(true))
 		})
 	})
 }

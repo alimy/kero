@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/plugins/terminal"
-	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/style"
 
 	"kero/internal/proto"
 )
@@ -44,7 +44,8 @@ func (c *failing) Close() error {
 func TestStreamWritesFrames(t *testing.T) {
 	c := &recorder{}
 	s := &Stream{conn: c, closed: make(chan struct{}), Gone: make(chan struct{})}
-	theme := &terminal.Theme{Foreground: ui.Color{R: 1, G: 2, B: 3, A: 4}}
+	// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
+	theme := &terminal.Theme{Foreground: style.Color{R: 1, G: 2, B: 3, A: 4}}
 
 	if _, err := s.Write([]byte("a keystroke")); err != nil {
 		t.Fatal(err)

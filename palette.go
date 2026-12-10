@@ -8,6 +8,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"kero/internal/actions"
@@ -17,13 +18,14 @@ import (
 	"kero/locales"
 )
 
+// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // paletteState is the command palette's: a field that finds sessions and
 // commands as one types.
 type paletteState struct {
 	open   bool
 	query  string
 	index  int
-	scroll ui.ScrollState
+	scroll *ui.ScrollState
 	reveal bool // the chosen item scrolls into view, once
 	// convs are the conversations the hosts' kerods remember, the last to
 	// run first, as they come; only shows them alone (Resume
@@ -57,8 +59,9 @@ type paletteItem struct {
 }
 
 func (a *App) openPalette() {
-	a.pal = paletteState{open: true, reveal: true, gen: a.pal.gen + 1}
+	a.pal = paletteState{open: true, reveal: true, gen: a.pal.gen + 1, scroll: ui.NewScrollState()}
 	a.loadConversations()
+	a.bump()
 }
 
 // openConversations opens the palette on the conversations alone.
@@ -303,7 +306,7 @@ func keywords(query, words string) int {
 	return score
 }
 
-func (a *App) paletteView(c *ui.Context, pal *palette) {
+func (a *App) paletteView(pal *palette) {
 	if !a.pal.open {
 		return
 	}
@@ -328,7 +331,6 @@ func (a *App) paletteView(c *ui.Context, pal *palette) {
 	}
 	a.pal.index = min(max(a.pal.index, 0), max(len(items)-1, 0))
 
-	var chosen func()
 	label, placeholder, none := locales.PaletteLabel(), locales.PalettePlaceholder(), locales.PaletteNoMatches()
 	if a.pal.only {
 		label, placeholder = locales.PaletteConversationsLabel(), locales.PaletteConversationsPlaceholder()
@@ -336,124 +338,157 @@ func (a *App) paletteView(c *ui.Context, pal *palette) {
 			none = locales.PaletteNoConversations()
 		}
 	}
-	ui.DialogBase(c.Key("palette"), &a.pal.open, func(backdrop, panel ui.Element) {
-		backdrop.Background(pal.overlay).Justify(ui.Start).Padding(84, 0, 0, 0)
-		floating(panel.Width(600).MaxHeight(460).Radius(14).Background(pal.popover), pal).Clip().
+	a.dialog(&a.pal.open, func(backdrop, panel ui.Element) {
+		backdrop.Style(style.Background(pal.overlay), style.Justify(style.Start), style.Padding(84, 0, 0, 0))
+		floating(panel.Style(style.Width(600), style.MaxHeight(460), style.Radius(14), style.Background(pal.popover)), pal).Style(style.Overflow(style.Clip)).
 			Label(label)
-		ui.Row(c).Height(50).Shrink(0).Padding(0, 16).Gap(10).AlignItems(ui.Center).Children(func() {
-			ui.Icon(c, searchIcon).Size(16, 16).TextColor(pal.textMuted)
-			in := ui.TextInputBase(c.Key("q"), &a.pal.query).Grow(1).FontSize(15).Placeholder(placeholder).AutoFocus()
-			if in.Changed() {
+		ui.Row().Style(style.Height(50), style.NoShrink(true), style.Padding(0, 16), style.Gap(10), style.Align(style.Center)).Children(func() {
+			// TODO(mygo 1.0): .TextColor(pal.textMuted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Icon(searchIcon).Style(style.Width(16), style.Height(16), style.TextColor(pal.textMuted))
+			query := ui.NewSignal(a.pal.query)
+			in := ui.TextInputBase(query).Placeholder(placeholder)
+			in.Key("q")
+			in.Style(style.Grow(1), style.FontSize(15))
+			in.AutoFocus()
+			in.OnChange(func() {
+				a.pal.query = query.Peek()
 				a.pal.index, a.pal.reveal = 0, true
-			}
-			if c.Shortcut(0, ui.KeyDown) || c.Shortcut(ui.Ctrl, ui.KeyN) {
+				a.bump()
+			})
+			in.OnShortcut(0, ui.KeyDown, func() {
 				a.pal.index, a.pal.reveal = min(a.pal.index+1, len(items)-1), true
-			}
-			if c.Shortcut(0, ui.KeyUp) || c.Shortcut(ui.Ctrl, ui.KeyP) {
+				a.bump()
+			})
+			in.OnShortcut(ui.Ctrl, ui.KeyN, func() {
+				a.pal.index, a.pal.reveal = min(a.pal.index+1, len(items)-1), true
+				a.bump()
+			})
+			in.OnShortcut(0, ui.KeyUp, func() {
 				a.pal.index, a.pal.reveal = max(a.pal.index-1, 0), true
+				a.bump()
+			})
+			in.OnShortcut(ui.Ctrl, ui.KeyP, func() {
+				a.pal.index, a.pal.reveal = max(a.pal.index-1, 0), true
+				a.bump()
+			})
+			choose := func() {
+				if len(items) == 0 {
+					return
+				}
+				run := items[a.pal.index].run
+				a.pal.open = false
+				a.bump()
+				run()
 			}
-			if (in.Submitted() || c.Shortcut(0, ui.KeyEnter)) && len(items) > 0 {
-				chosen = items[a.pal.index].run
-			}
+			in.OnSubmit(choose)
+			in.OnShortcut(0, ui.KeyEnter, choose)
 		})
-		list := ui.Scroll(c.Key("results")).Grow(1).MinHeight(0).Padding(6).TrackScroll(&a.pal.scroll)
+		if a.pal.scroll == nil {
+			a.pal.scroll = ui.NewScrollState()
+		}
+		list := ui.ScrollView().Key("results").Style(style.Grow(1), style.MinHeight(0), style.Padding(6)).TrackScroll(a.pal.scroll)
 		reveal := a.pal.reveal
 		a.pal.reveal = false
 		list.Children(func() {
 			if len(items) == 0 {
-				ui.Text(c, none).FontSize(13).TextColor(pal.textFaint).Padding(12, 12).LineHeight(1.4)
+				// TODO(mygo 1.0): .TextColor(pal.textFaint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(none).Style(style.FontSize(13), style.TextColor(pal.textFaint), style.Padding(12, 12), style.LineHeight(1.4))
 			}
 			lastKind := paletteSession
 			for i, it := range items {
 				kind := it.kind()
 				// Conversations head their group even first, as with no
 				// sessions, or they would read as sessions.
+				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if (i > 0 || kind == paletteConversation) && kind != lastKind && a.pal.query == "" && !a.pal.only {
 					title := locales.PaletteCommands()
 					if kind == paletteConversation {
 						title = locales.PaletteConversations()
 					}
-					ui.Text(c, title).FontSize(11.5).FontWeight(600).TextColor(pal.textFaint).Padding(10, 10, 4, 10)
+					// TODO(mygo 1.0): .TextColor(pal.textFaint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Text(title).Style(style.FontSize(11.5), style.FontWeight(600), style.TextColor(pal.textFaint), style.Padding(10, 10, 4, 10))
 				}
 				lastKind = kind
-				row := ui.Row(c.Key(i)).Height(38).Padding(0, 10).Gap(10).AlignItems(ui.Center).Radius(8)
+				row := ui.Row().Key(i).Style(style.Height(38), style.Padding(0, 10), style.Gap(10), style.Align(style.Center), style.Radius(8))
 				if i == a.pal.index {
-					row.Background(pal.accent.Alpha(0.12))
+					row.Style(style.Background(pal.accent.Alpha(0.12)))
 					if reveal {
-						row.ScrollIntoView()
+						row.ScrollIntoView(ui.ScrollIntoViewOptions{})
 					}
-				} else if row.Hovered() {
-					row.Background(pal.rowHover)
+				} else {
+					row.Style(style.Hover(style.Background(pal.rowHover)))
 				}
-				if row.Clicked() {
-					chosen = it.run
-				}
+				row.OnClick(func() {
+					a.pal.open = false
+					a.bump()
+					it.run()
+				})
 				row.Children(func() {
 					switch kind {
 					case paletteSession:
-						statusIcon(c, pal, it.session.Status, it.session.Unread, 14)
+						statusIcon(pal, it.session.Status, it.session.Unread, 14)
 					case paletteConversation:
-						ui.Icon(c, programIcon(&proto.Pane{Agent: it.conv.Agent})).Size(14, 14).TextColor(pal.textFaint)
+						// TODO(mygo 1.0): .TextColor(pal.textFaint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+						ui.Icon(programIcon(&proto.Pane{Agent: it.conv.Agent})).Style(style.Width(14), style.Height(14), style.TextColor(pal.textFaint))
 					default:
-						ui.Icon(c, returnIcon).Size(14, 14).TextColor(pal.textFaint)
+						// TODO(mygo 1.0): .TextColor(pal.textFaint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+						ui.Icon(returnIcon).Style(style.Width(14), style.Height(14), style.TextColor(pal.textFaint))
 					}
-					ui.Text(c, it.title).FontSize(13.5).TextColor(pal.text).SingleLine().Ellipsis("…").Shrink(0).MaxWidth(300)
-					ui.Text(c, it.detail).FontSize(12.5).TextColor(pal.textFaint).SingleLine().Ellipsis("…").Grow(1).MinWidth(0)
+					// TODO(mygo 1.0): .TextColor(pal.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Text(it.title).Style(style.FontSize(13.5), style.TextColor(pal.text), style.SingleLine(true), style.Ellipsis("…"), style.NoShrink(true), style.MaxWidth(300))
+					// TODO(mygo 1.0): .TextColor(pal.textFaint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Text(it.detail).Style(style.FontSize(12.5), style.TextColor(pal.textFaint), style.SingleLine(true), style.Ellipsis("…"), style.Grow(1), style.MinWidth(0))
 					if it.keys != "" {
-						kbd(c, pal, it.keys)
+						kbd(pal, it.keys)
 					}
 				})
 			}
 		})
 	})
-	if chosen != nil {
-		a.pal.open = false
-		chosen()
-	}
-	if !a.pal.open && chosen == nil {
+
+	if !a.pal.open {
 		a.focusTerminal()
 	}
 }
 
-func (a *App) confirmView(c *ui.Context, pal *palette) {
-	if a.confirm != nil && confirmDialog(c, pal, &a.confirm) {
+func (a *App) confirmView(pal *palette) {
+	if a.confirm != nil && a.confirmDialog(pal, &a.confirm) {
 		a.focusTerminal()
 	}
 }
 
 // confirmDialog asks *pending's question in c's window, and clears it once
 // answered, which it reports.
-func confirmDialog(c *ui.Context, pal *palette, pending **confirmation) bool {
+func (a *App) confirmDialog(pal *palette, pending **confirmation) bool {
 	cf := *pending
-	run, alt := false, false
-	ui.DialogBase(c.Key("confirm"), &cf.open, func(backdrop, panel ui.Element) {
-		backdrop.Background(pal.overlay)
+	a.dialog(&cf.open, func(backdrop, panel ui.Element) {
+		backdrop.Style(style.Background(pal.overlay))
 		width := float32(380)
 		if cf.alt != "" {
 			width = 460 // room for a third button
 		}
-		floating(panel.Width(width).Padding(22).Gap(8).Radius(14).Background(pal.popover), pal).Label(cf.title)
-		ui.Text(c, cf.title).FontSize(15).FontWeight(650).TextColor(pal.text)
-		ui.Text(c, cf.detail).FontSize(13).TextColor(pal.textMuted).LineHeight(1.4)
-		ui.Row(c).Gap(8).Justify(ui.End).Margin(14, 0, 0, 0).Children(func() {
-			if button(c, "cancel", locales.CommonCancel(), "esc", false, pal) {
+		floating(panel.Style(style.Width(width), style.Padding(22), style.Gap(8), style.Radius(14), style.Background(pal.popover)), pal).Label(cf.title)
+		// TODO(mygo 1.0): .TextColor(pal.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(cf.title).Style(style.FontSize(15), style.FontWeight(650), style.TextColor(pal.text))
+		// TODO(mygo 1.0): .TextColor(pal.textMuted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(cf.detail).Style(style.FontSize(13), style.TextColor(pal.textMuted), style.LineHeight(1.4))
+		ui.Row().Style(style.Gap(8), style.Justify(style.End), style.Margin(14, 0, 0, 0)).Children(func() {
+			a.button("cancel", locales.CommonCancel(), "esc", false, pal, func() { cf.open = false; a.bump() })
+			if cf.alt != "" {
+				a.button("alt", cf.alt, "", false, pal, func() {
+					cf.open = false
+					cf.altRun()
+					a.bump()
+				})
+			}
+			a.defaultButton("ok", cf.action, "↩", true, pal, func() {
 				cf.open = false
-			}
-			if cf.alt != "" && button(c, "alt", cf.alt, "", false, pal) {
-				alt = true
-			}
-			if defaultButton(c, "ok", cf.action, "↩", true, pal) || c.Shortcut(0, ui.KeyEnter) {
-				run = true
-			}
+				cf.run()
+				a.bump()
+			})
 		})
 	})
-	if run {
-		cf.open = false
-		cf.run()
-	} else if alt {
-		cf.open = false
-		cf.altRun()
-	}
+
 	if cf.open {
 		return false
 	}
@@ -462,25 +497,27 @@ func confirmDialog(c *ui.Context, pal *palette, pending **confirmation) bool {
 }
 
 // shortcuts are the window's keys that no menu item has.
-func (a *App) shortcuts(c *ui.Context) {
+func (a *App) shortcuts() {
+	c := ui.Current()
 	if a.pal.open || a.picker.open || a.confirm != nil || a.wtAsk != nil {
 		return
 	}
 	keys := []ui.Key{ui.Key1, ui.Key2, ui.Key3, ui.Key4, ui.Key5, ui.Key6, ui.Key7, ui.Key8, ui.Key9}
+	// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	for i, k := range keys {
-		if c.Shortcut(ui.Cmd, k) {
+		ui.Shortcut(ui.Cmd, k, func() {
 			ids := a.visibleOrder()
 			if i < len(ids) {
 				a.selectSession(ids[i])
 			}
-		}
+		})
 	}
-	if c.Shortcut(ui.Ctrl, ui.KeyTab) {
+	ui.Shortcut(ui.Ctrl, ui.KeyTab, func() {
 		a.selectOffset(1)
-	}
-	if c.Shortcut(ui.Ctrl|ui.Shift, ui.KeyTab) {
+	})
+	ui.Shortcut(ui.Ctrl|ui.Shift, ui.KeyTab, func() {
 		a.selectOffset(-1)
-	}
+	})
 	if a.copyText != "" {
 		c.WriteClipboard(a.copyText)
 		c.Toast(locales.ToastCopied())

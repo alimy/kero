@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"kero/internal/remote"
@@ -30,32 +31,34 @@ type hostDraft struct {
 // hostsPage is Settings › Hosts: the machines whose sessions the app
 // shows beside this one's, which the configuration's host keys keep, as
 // `kero hosts` does.
-func (a *App) hostsPage(c *ui.Context, pal *palette) {
-	settingsGroup(c, pal, locales.SetHosts(), locales.SetHostsDetail(), func() {
+func (a *App) hostsPage(pal *palette) {
+	settingsGroup(pal, locales.SetHosts(), locales.SetHostsDetail(), func() {
 		if len(a.hosts) == 1 {
-			settingRow(c, pal, locales.SetHostsNone(), locales.SetHostsNoneDetail(), func() {})
+			settingRow(pal, locales.SetHostsNone(), locales.SetHostsNoneDetail(), func() {})
 		}
 		for _, h := range a.hosts[1:] {
-			a.hostRow(c, pal, h)
+			a.hostRow(pal, h)
 		}
 	})
-	docLink(c, pal, "hosts-docs", locales.SetHostsDocs(), "https://kero.sh/docs/remote")
-	settingsGroup(c, pal, locales.SetHostAdd(), locales.SetHostAddDetail(), func() {
+	docLink(pal, "hosts-docs", locales.SetHostsDocs(), "https://kero.sh/docs/remote")
+	settingsGroup(pal, locales.SetHostAdd(), locales.SetHostAddDetail(), func() {
 		d := &a.ss.host
-		ui.Row(c).Padding(10, 0).Gap(8).AlignItems(ui.Center).Children(func() {
+		ui.Row().Style(style.Padding(10, 0), style.Gap(8), style.Align(style.Center)).Children(func() {
 			add := func() { a.addHost() }
-			textField(c, "host-addr", &d.addr, locales.SetHostAddressPlaceholder(), 0, pal).Font("monospace").OnSubmit(add)
-			textField(c, "host-name", &d.name, locales.SetHostNamePlaceholder(defaultHostName(d.addr)), 130, pal).OnSubmit(add)
-			if fieldButton(c, "host-add", locales.CommonAdd(), true, pal) {
-				add()
-			}
+			addr := textField("host-addr", &d.addr, locales.SetHostAddressPlaceholder(), 0, pal)
+			addr.Style(style.Font("monospace"))
+			addr.OnSubmit(add)
+			textField("host-name", &d.name, locales.SetHostNamePlaceholder(defaultHostName(d.addr)), 130, pal).OnSubmit(add)
+			a.fieldButton("host-add", locales.CommonAdd(), true, pal, add)
 		})
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if d.err != "" {
-			ui.Text(c, d.err).FontSize(12).TextColor(pal.danger).Padding(0, 0, 10, 0)
+			// TODO(mygo 1.0): .TextColor(pal.danger) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(d.err).Style(style.FontSize(12), style.TextColor(pal.danger), style.Padding(0, 0, 10, 0))
 		}
 	})
-	a.listenGroup(c, pal)
-	settingsGroup(c, pal, locales.SetHostSettingsSplit(), locales.SetHostSettingsSplitDetail(), nil)
+	a.listenGroup(pal)
+	settingsGroup(pal, locales.SetHostSettingsSplit(), locales.SetHostSettingsSplitDetail(), nil)
 }
 
 // tailnetLook is this machine on the tailnet, as tailscaled last told
@@ -71,7 +74,8 @@ type tailnetLook struct {
 // listenGroup turns this machine into a host for Kero elsewhere: kerod's
 // listener on the tailnet, the configuration's tailnet:// listen, which
 // kerod follows as it changes.
-func (a *App) listenGroup(c *ui.Context, pal *palette) {
+func (a *App) listenGroup(pal *palette) {
+	c := ui.Current()
 	i := slices.IndexFunc(a.set.Listen, func(l string) bool {
 		spec, err := remote.ParseListen(l)
 		return err == nil && spec.Kind == "tailnet"
@@ -82,9 +86,10 @@ func (a *App) listenGroup(c *ui.Context, pal *palette) {
 		spec, _ := remote.ParseListen(a.set.Listen[i])
 		detail, addr = a.listenAddress(spec.Port)
 	}
-	settingsGroup(c, pal, locales.SetListenTitle(), "", func() {
-		settingRow(c, pal, locales.SetListen(), detail, func() {
-			toggle(c.Key("listen"), &on, pal).OnClick(func() {
+	settingsGroup(pal, locales.SetListenTitle(), "", func() {
+		settingRow(pal, locales.SetListen(), detail, func() {
+			// TODO(mygo 1.0): toggle no longer takes a context: give the key to the element it makes with .Key
+			toggle(&on, pal).OnClick(func() {
 				s := a.set.Clone()
 				s.Listen = slices.DeleteFunc(s.Listen, func(l string) bool {
 					spec, err := remote.ParseListen(l)
@@ -99,8 +104,9 @@ func (a *App) listenGroup(c *ui.Context, pal *palette) {
 		// Only the desktop app updates itself so: a development build, or
 		// a package manager's install, can't.
 		if mygo.Updater.Enabled() {
-			settingRow(c, pal, locales.SetRemoteUpdates(), locales.SetRemoteUpdatesDetail(), func() {
-				toggle(c.Key("remote-updates"), &a.set.RemoteUpdates, pal)
+			settingRow(pal, locales.SetRemoteUpdates(), locales.SetRemoteUpdatesDetail(), func() {
+				// TODO(mygo 1.0): toggle no longer takes a context: give the key to the element it makes with .Key
+				toggle(&a.set.RemoteUpdates, pal)
 			})
 		}
 		if addr == "" {
@@ -108,13 +114,15 @@ func (a *App) listenGroup(c *ui.Context, pal *palette) {
 		}
 		// The address to add elsewhere, in a field of its own to copy.
 		copied := time.Since(a.ss.tailnet.copied) < 1500*time.Millisecond
-		ui.Row(c).Margin(0, 0, 12, 0).Height(controlH+6).Padding(0, 3, 0, 10).Gap(8).AlignItems(ui.Center).Radius(7).Background(pal.control).Children(func() {
-			ui.Text(c, addr).Font("monospace").FontSize(12.5).TextColor(pal.text).SingleLine().Ellipsis("…").MinWidth(0).Grow(1).Selectable()
+		// TODO(mygo 1.0): .Background(pal.control) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Row().Style(style.Margin(0, 0, 12, 0), style.Height(controlH+6), style.Padding(0, 3, 0, 10), style.Gap(8), style.Align(style.Center), style.Radius(7), style.Background(pal.control)).Children(func() {
+			// TODO(mygo 1.0): .TextColor(pal.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(addr).Style(style.Font("monospace"), style.FontSize(12.5), style.TextColor(pal.text), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Grow(1)).Selectable()
 			icon, label := copyIcon, locales.HostCopyAddress()
 			if copied {
 				icon, label = checkIcon, locales.ToastCopied()
 			}
-			iconButton(c, "copy-listen", icon, label, pal, func() {
+			iconButton("copy-listen", icon, label, pal, func() {
 				c.WriteClipboard(addr)
 				a.ss.tailnet.copied = time.Now()
 				go func() {
@@ -151,43 +159,56 @@ func (a *App) listenAddress(port string) (detail, addr string) {
 
 // hostRow is a host in Settings › Hosts: how the app stands with it, and
 // what the user may do about it.
-func (a *App) hostRow(c *ui.Context, pal *palette, h *host) {
+func (a *App) hostRow(pal *palette, h *host) {
 	status := a.hostStatus(h)
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if groupRows++; groupRows > 1 {
-		ui.Box(c).Height(1).Shrink(0).Background(pal.text.Alpha(0.07))
+		// TODO(mygo 1.0): .Background(pal.text.Alpha(0.07)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Box().Style(style.Height(1), style.NoShrink(true), style.Background(pal.text.Alpha(0.07)))
 	}
 	if d := &a.ss.hostEdit; d.editing == h.name {
-		a.hostEditor(c, pal, h)
+		a.hostEditor(pal, h)
 		return
 	}
-	ui.Column(c.Key("host-"+h.name)).Padding(11, 0).Gap(8).Children(func() {
-		ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
-			ui.Icon(c, hostIcon).Size(16, 16).TextColor(pal.textMuted).Shrink(0)
-			ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
-				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, h.name).FontSize(13.5).FontWeight(600).TextColor(pal.text).SingleLine()
-					ui.Text(c, h.addr.String()).Font("monospace").FontSize(12).TextColor(pal.textMuted).SingleLine().Ellipsis("…").MinWidth(0).Selectable()
+	ui.Column().Key("host-"+h.name).Style(style.Padding(11, 0), style.Gap(8)).Children(func() {
+		ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
+			// TODO(mygo 1.0): .TextColor(pal.textMuted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Icon(hostIcon).Style(style.Width(16), style.Height(16), style.TextColor(pal.textMuted), style.NoShrink(true))
+			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(3)).Children(func() {
+				ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+					// TODO(mygo 1.0): .TextColor(pal.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Text(h.name).Style(style.FontSize(13.5), style.FontWeight(600), style.TextColor(pal.text), style.SingleLine(true))
+					// TODO(mygo 1.0): .TextColor(pal.textMuted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Text(h.addr.String()).Style(style.Font("monospace"), style.FontSize(12), style.TextColor(pal.textMuted), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0)).Selectable()
 				})
 				col := pal.textMuted
 				if h.conn == connFailed {
 					col = pal.danger
 				}
-				ui.Text(c, status).FontSize(12).TextColor(col).LineHeight(1.35).Selectable()
+				// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(status).Style(style.FontSize(12), style.TextColor(col), style.LineHeight(1.35)).Selectable()
 			})
-			iconButton(c, "edit", editIcon, locales.HostEdit(), pal, func() {
+			iconButton("edit", editIcon, locales.HostEdit(), pal, func() {
 				a.ss.hostEdit = hostDraft{name: h.name, addr: h.cfg.Addr, editing: h.name}
+				a.bump()
 			})
-			iconButton(c, "reconnect", reloadIcon, locales.HostReconnect(), pal, func() { a.reconnectHost(h) })
-			iconButton(c, "remove", closeIcon, locales.HostRemove(), pal, func() { a.ss.confirm = a.removeHostConfirmation(h) })
+			iconButton("reconnect", reloadIcon, locales.HostReconnect(), pal, func() { a.reconnectHost(h) })
+			iconButton("remove", closeIcon, locales.HostRemove(), pal, func() {
+				a.ss.confirm = a.removeHostConfirmation(h)
+				a.bump()
+			})
 		})
-		ui.Row(c).Gap(10).AlignItems(ui.Center).Padding(0, 0, 0, 26).Children(func() {
-			ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-				ui.Text(c, locales.SetHostRemoteControl()).FontSize(12.5).TextColor(pal.text)
-				ui.Text(c, locales.SetHostRemoteControlDetail(h.name)).FontSize(12).TextColor(pal.textMuted).LineHeight(1.35)
+		ui.Row().Style(style.Gap(10), style.Align(style.Center), style.Padding(0, 0, 0, 26)).Children(func() {
+			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
+				// TODO(mygo 1.0): .TextColor(pal.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(locales.SetHostRemoteControl()).Style(style.FontSize(12.5), style.TextColor(pal.text))
+				// TODO(mygo 1.0): .TextColor(pal.textMuted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(locales.SetHostRemoteControlDetail(h.name)).Style(style.FontSize(12), style.TextColor(pal.textMuted), style.LineHeight(1.35))
 			})
 			// The switch shows the host's setting, which a click writes back.
 			on, name := h.cfg.RemoteControl, h.name
-			toggle(c.Key("rc"), &on, pal).OnClick(func() {
+			// TODO(mygo 1.0): toggle no longer takes a context: give the key to the element it makes with .Key
+			toggle(&on, pal).OnClick(func() {
 				s := a.set.Clone()
 				if cfg := s.Host(name); cfg != nil {
 					cfg.RemoteControl = on
@@ -196,39 +217,38 @@ func (a *App) hostRow(c *ui.Context, pal *palette, h *host) {
 			})
 		})
 		// What fixes it, a button of its own size, under the host.
-		ui.Row(c).Padding(0, 0, 0, 26).Children(func() {
+		ui.Row().Style(style.Padding(0, 0, 0, 26)).Children(func() {
 			switch {
 			case h.busy != "":
 			case errorsIsNotInstalled(h):
-				if button(c, "install", locales.HostInstall(), "", true, pal) {
-					a.installOnHost(h)
-				}
+				a.button("install", locales.HostInstall(), "", true, pal, func() { a.installOnHost(h) })
 			case h.conn == connVersion || h.behind():
-				if button(c, "update", locales.HostUpdateAction(h.name), "", true, pal) {
-					a.offerHostUpdate(h)
-				}
+				a.button("update", locales.HostUpdateAction(h.name), "", true, pal, func() { a.offerHostUpdate(h) })
 			}
 		})
 	})
 }
 
 // hostEditor is a host's row as the user edits its address and name.
-func (a *App) hostEditor(c *ui.Context, pal *palette, h *host) {
+func (a *App) hostEditor(pal *palette, h *host) {
 	d := &a.ss.hostEdit
-	ui.Column(c.Key("edit-"+h.name)).Padding(10, 0).Gap(8).Children(func() {
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+	ui.Column().Key("edit-"+h.name).Style(style.Padding(10, 0), style.Gap(8)).Children(func() {
+		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
 			save := func() { a.saveHost(h) }
-			textField(c, "edit-addr", &d.addr, locales.SetHostAddressPlaceholder(), 0, pal).Font("monospace").OnSubmit(save)
-			textField(c, "edit-name", &d.name, locales.SetHostNamePlaceholder(defaultHostName(d.addr)), 130, pal).OnSubmit(save)
-			if fieldButton(c, "edit-cancel", locales.CommonCancel(), false, pal) {
+			addr := textField("edit-addr", &d.addr, locales.SetHostAddressPlaceholder(), 0, pal)
+			addr.Style(style.Font("monospace"))
+			addr.OnSubmit(save)
+			textField("edit-name", &d.name, locales.SetHostNamePlaceholder(defaultHostName(d.addr)), 130, pal).OnSubmit(save)
+			a.fieldButton("edit-cancel", locales.CommonCancel(), false, pal, func() {
 				*d = hostDraft{}
-			}
-			if fieldButton(c, "edit-save", locales.CommonSave(), true, pal) {
-				save()
-			}
+				a.bump()
+			})
+			a.fieldButton("edit-save", locales.CommonSave(), true, pal, save)
 		})
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if d.err != "" {
-			ui.Text(c, d.err).FontSize(12).TextColor(pal.danger)
+			// TODO(mygo 1.0): .TextColor(pal.danger) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(d.err).Style(style.FontSize(12), style.TextColor(pal.danger))
 		}
 	})
 }
@@ -236,6 +256,7 @@ func (a *App) hostEditor(c *ui.Context, pal *palette, h *host) {
 // saveHost gives a host the address and name the user edited. A host
 // renamed keeps its connection; one of another address connects again.
 func (a *App) saveHost(h *host) {
+	defer a.bump()
 	d := &a.ss.hostEdit
 	addr := strings.TrimSpace(d.addr)
 	name := strings.TrimSpace(d.name)

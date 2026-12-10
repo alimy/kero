@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/plugins/terminal"
-	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/style"
 
 	"kero/internal/detect"
 	"kero/internal/proto"
@@ -566,7 +566,10 @@ func (s *pane) setPage(url, title string) error {
 // programs asking about them get: Copilot CLI drew its input box dark on
 // a light background, as kerod's terminals answered with a dark theme.
 func (d *Daemon) useTheme(t proto.Theme) {
-	color := func(c [4]byte) ui.Color { return ui.Color{R: c[0], G: c[1], B: c[2], A: c[3]} }
+	color := func(c [4]byte) style.Color {
+		// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
+		return style.Color{R: c[0], G: c[1], B: c[2], A: c[3]}
+	}
 	th := &terminal.Theme{Foreground: color(t.Foreground), Background: color(t.Background), Cursor: color(t.Cursor)}
 	for i, c := range t.Palette {
 		th.Palette[i] = color(c)

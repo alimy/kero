@@ -8,6 +8,7 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/plugins/terminal"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"kero/internal/actions"
@@ -37,7 +38,7 @@ type quickTerm struct {
 	shown    bool         // shown, or sliding down
 	pane     string       // the pane its terminal shows
 	e        *termEntry   // that terminal, attached
-	ref      ui.Handle
+	ref      ui.Element
 	creating bool // its session is being made
 	err      string
 	// keys is the global shortcut registered, and asked what the settings
@@ -364,42 +365,51 @@ func quickActionAllowed(id string) bool {
 }
 
 // quickShortcuts consumes unavailable actions' keys, including user
-// bindings. Disabling a native menu alone can pass a Control key through
-// to the shell (for example Ctrl+D, which would end it).
-func (a *App) quickShortcuts(c *ui.Context) {
+// bindings, on the terminal before it takes them. Disabling a native menu
+// alone can pass a Control key through to the shell (for example Ctrl+D,
+// which would end it).
+func (a *App) quickShortcuts(term ui.Element) {
 	for _, act := range actions.All {
 		if quickActionAllowed(act.ID) {
 			continue
 		}
 		mods, key := shortcutKey(a.accelerator(act))
 		if key != ui.KeyUnknown {
-			c.OnShortcut(mods, key, func() {})
+			term.OnShortcut(mods, key, func() {})
 		}
 	}
 }
 
 // quickView is the panel's content: the terminal, or what keeps it.
-func (a *App) quickView(c *ui.Context) {
-	q := &a.quick
-	a.quickShortcuts(c)
+func (a *App) quickView() {
 	a.looks()
-	pal := paletteFor(c)
-	c.Root().Background(lookFor(c).term.Background)
+	pal := paletteFor()
+	a.dynamic(func() { a.quickViewBody(pal) })
+}
+
+func (a *App) quickViewBody(pal *palette) {
+	c := ui.Current()
+	q := &a.quick
+	// TODO(mygo 1.0): .Background(lookFor().term.Background) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	c.Root().Style(style.Background(lookFor().term.Background))
+	// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	switch {
 	case q.e != nil && q.e.term != nil:
-		termAccess(terminal.View(c.Key("term"), q.e.term).Fill().Bind(&q.ref), q.e.term, q.ref.Focused(c))
+		term := terminal.View(q.e.term).Key("term").Style(style.Width(style.Fill), style.Height(style.Fill)).Ref(&q.ref)
+		a.quickShortcuts(term)
+		termAccess(term, q.e.term, q.ref.Focused)
 	case q.err != "" || q.e != nil && q.e.err != "":
 		detail := q.err
 		if q.e != nil {
 			detail = q.e.err
 		}
-		a.message(c, pal, locales.PaneCantShow(), detail, locales.CommonTryAgain(), func() {
+		a.message(pal, locales.PaneCantShow(), detail, locales.CommonTryAgain(), func() {
 			q.err = ""
 			a.dropQuick()
 			a.attachQuick()
 		})
 	default:
-		ui.Column(c).Fill().Center().Children(func() { ui.Spinner(c) })
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Align(style.Center), style.Justify(style.Center)).Children(func() { ui.Spinner() })
 	}
 }
 

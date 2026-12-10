@@ -152,6 +152,7 @@ func TestSidebarFlat(t *testing.T) {
 	if !a.hostNeedsRow(build) {
 		t.Error("a host the app can't reach has no row")
 	}
+	a.bump()
 	tt.Frame()
 	if !tt.HasText("Connection refused") || !tt.HasText("agent on build") {
 		t.Errorf("failing: %q", tt.Texts())
@@ -189,6 +190,7 @@ func TestSidebarHostProblems(t *testing.T) {
 	}
 	h.errKind = remote.ErrAuth
 	h.err = "Permission denied (publickey)."
+	a.bump()
 	tt.Frame()
 	if !tt.HasText("build refused the connection") {
 		t.Errorf("no word of the refusal: %q", tt.Texts())
@@ -196,12 +198,14 @@ func TestSidebarHostProblems(t *testing.T) {
 	shot(t, tt, "sidebar-host-refused")
 	// Its sessions show as they were, faded, and their panes say why.
 	a.selectSession("rs-build")
+	a.bump()
 	tt.Frame()
 	if !tt.HasText("Permission denied (publickey).") {
 		t.Errorf("the pane of a lost host: %q", tt.Texts())
 	}
 	h.conn, h.errKind = connVersion, nil
 	h.daemonApp = "1.0.0"
+	a.bump()
 	tt.Frame()
 	if !tt.HasText("Kero on build is another version") {
 		t.Errorf("no word of the version: %q", tt.Texts())

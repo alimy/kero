@@ -24,6 +24,7 @@ func TestPaletteKeywords(t *testing.T) {
 		"maximize": locales.In("zh-Hans").ActionZoomPane(),
 	} {
 		a.pal.query = ""
+		a.bump()
 		tt.Frame()
 		tt.Type(query)
 		tt.Frame()
@@ -83,10 +84,10 @@ func TestPaletteScrolls(t *testing.T) {
 	if !ok {
 		t.Fatalf("no commands shown; texts %q", tt.Texts())
 	}
-	tt.Scroll(r.X+20, r.Y, 0, 300)
+	scroll(tt, r.X+20, r.Y, 0, 300)
 	tt.Frame()
 	tt.Frame()
-	if y := a.pal.scroll.Y; y < 100 {
+	if y := a.pal.scroll.Y(); y < 100 {
 		t.Errorf("the wheel scrolled the palette to %g, want 300", y)
 	}
 }
@@ -103,6 +104,7 @@ func TestConfirmReturnRunsAction(t *testing.T) {
 		action: "Close Pane",
 		run:    func() { ran = true },
 	}
+	a.bump()
 	tt.Frame()
 	if !tt.Focused("Close Pane") {
 		t.Fatal("the action button does not have the focus")
@@ -125,6 +127,7 @@ func TestConfirmEscapeCancels(t *testing.T) {
 		action: "Close Pane",
 		run:    func() { ran = true },
 	}
+	a.bump()
 	tt.Frame()
 	tt.Key(0, ui.KeyEscape)
 	if ran || a.confirm != nil {

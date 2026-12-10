@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 
@@ -23,13 +24,14 @@ import (
 // all. A click on a file opens it in the viewer, as text the user edits
 // (edits.go), which follows the file as it changes.
 
+// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 // filesState is the Files tab's.
 type filesState struct {
 	// dirs are the folders listed, open the folders unfolded, by host and
 	// path (filesKey); places the trees' places, by host and root.
 	dirs   map[string]*dirList
 	open   map[string]bool
-	places map[string]*ui.ListState
+	places map[string]*ui.ListElement[fileItem, treeKey]
 	// gen counts the times the tab came to show, each of which lists its
 	// folders anew; shown tells it shows this frame, and showed that it
 	// did the frame before.
@@ -108,7 +110,8 @@ func (a *App) filesRoot(s *proto.Session) (*proto.Pane, string) {
 
 // filesSide is the Files tab: the root's tree, a folder listed as it
 // unfolds, and again as the worktree changes.
-func (a *App) filesSide(c *ui.Context, pal *palette, s *proto.Session) {
+func (a *App) filesSide(pal *palette, s *proto.Session) {
+	c := ui.Current()
 	fs := &a.side.files
 	if !fs.showed {
 		fs.gen++
@@ -116,7 +119,7 @@ func (a *App) filesSide(c *ui.Context, pal *palette, s *proto.Session) {
 	fs.shown, fs.showed = true, true
 	p, root := a.filesRoot(s)
 	if root == "" {
-		a.sideMessage(c, pal, locales.FilesNoFolder(), "")
+		a.sideMessage(pal, locales.FilesNoFolder(), "")
 		return
 	}
 	h := a.hostOf(p.ID)
@@ -129,7 +132,7 @@ func (a *App) filesSide(c *ui.Context, pal *palette, s *proto.Session) {
 	stamp := gitStamp(p.Git)
 	working := sessionWorking(s)
 	if working {
-		c.After(5 * time.Second)
+		a.bumpLater(c, 5*time.Second)
 	}
 	asking := 0
 	for _, l := range fs.dirs {
@@ -179,11 +182,12 @@ func (a *App) filesSide(c *ui.Context, pal *palette, s *proto.Session) {
 	}
 	walk(root, "", 0)
 
-	ui.Row(c.Key("root")).Height(28).Shrink(0).Padding(0, 10, 6, 16).Gap(0).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, h.shortDir(root)).FontSize(12.5).TextColor(pal.textFaint).SingleLine().Ellipsis("…").MinWidth(0).Grow(1).Tooltip(root)
-		iconButton(c, "new-file", newFileIcon, locales.FilesNewFile(), pal, func() { a.startCreate(s, p.ID, root, "", false) })
-		iconButton(c, "new-folder", newFolderIcon, locales.FilesNewFolder(), pal, func() { a.startCreate(s, p.ID, root, "", true) })
-		iconButton(c, "fold-folders", collapseIcon, locales.FilesCollapseFolders(), pal, func() {
+	ui.Row().Key("root").Style(style.Height(28), style.NoShrink(true), style.Padding(0, 10, 6, 16), style.Gap(0), style.Align(style.Center)).Children(func() {
+		// TODO(mygo 1.0): .TextColor(pal.textFaint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(h.shortDir(root)).Style(style.FontSize(12.5), style.TextColor(pal.textFaint), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Grow(1)).Tooltip(root)
+		iconButton("new-file", newFileIcon, locales.FilesNewFile(), pal, func() { a.startCreate(s, p.ID, root, "", false) })
+		iconButton("new-folder", newFolderIcon, locales.FilesNewFolder(), pal, func() { a.startCreate(s, p.ID, root, "", true) })
+		iconButton("fold-folders", collapseIcon, locales.FilesCollapseFolders(), pal, func() {
 			prefix := filesKey(h, root)
 			for k := range fs.open {
 				if strings.HasPrefix(k, prefix) {
@@ -192,40 +196,36 @@ func (a *App) filesSide(c *ui.Context, pal *palette, s *proto.Session) {
 			}
 		})
 	})
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if l := fs.dirs[filesKey(h, root)]; l == nil || l.entries == nil {
 		switch {
 		case l != nil && l.err != "" && !l.busy:
-			a.sideMessage(c, pal, locales.FilesCantReadFolder(), l.err)
+			a.sideMessage(pal, locales.FilesCantReadFolder(), l.err)
 		case h.cl != nil:
-			ui.Column(c).Grow(1).Center().Children(func() { ui.Spinner(c) })
+			ui.Column().Style(style.Grow(1), style.Align(style.Center), style.Justify(style.Center)).Children(func() { ui.Spinner() })
 		}
 		return
 	}
 
 	if fs.places == nil {
-		fs.places = map[string]*ui.ListState{}
+		fs.places = map[string]*ui.ListElement[fileItem, treeKey]{}
 	}
-	ls := fs.places[filesKey(h, root)]
-	if ls == nil {
-		ls = &ui.ListState{}
-		fs.places[filesKey(h, root)] = ls
-	}
-	ls.Key = func(i int) any { return treeKey{items[i].rel, items[i].Dir} }
 	var shown string
 	if v := a.viewOf(s); v != nil && v.kind == sideFiles && v.file != nil {
 		shown = v.file.path
 	}
 	sid, pid := s.ID, p.ID
-	tree := ui.List(c.Key("files"), ls, len(items), func(i int) {
-		it := items[i]
+	tree := ui.List(items, func(it fileItem) treeKey { return treeKey{it.rel, it.Dir} }, func(it fileItem, row ui.ListRow) {
 		switch {
 		case it.edit:
-			a.nameRow(c, pal, it)
+			a.nameRow(pal, it)
 		case it.err != "":
-			ui.Text(c, it.err).FontSize(12).TextColor(pal.textFaint).SingleLine().Ellipsis("…").Padding(4, 8, 4, 6+12*float32(it.depth)+28).Tooltip(it.err)
+			// TODO(mygo 1.0): .TextColor(pal.textFaint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .Padding(6 + 12*float32(it.depth) + 28) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(it.err).Style(style.FontSize(12), style.TextColor(pal.textFaint), style.SingleLine(true), style.Ellipsis("…"), style.Padding(4, 8, 4, 6+12*float32(it.depth)+28)).Tooltip(it.err)
 		case it.Dir:
 			key := filesKey(h, it.path)
-			row := a.treeFolder(c, pal, it.Name, it.rel, it.depth, it.open, it.Ignored, func() {
+			row := a.treeFolder(pal, it.Name, it.rel, it.depth, it.open, it.Ignored, func() {
 				if it.open {
 					delete(fs.open, key)
 				} else {
@@ -236,7 +236,7 @@ func (a *App) filesSide(c *ui.Context, pal *palette, s *proto.Session) {
 			row.Drag(fileDrag{host: h.name, path: it.path})
 			a.dropTarget(row, pal, pid, it.path)
 		default:
-			row := a.treeEntry(c, pal, it, it.path == shown, func() {
+			row := a.treeEntry(pal, it, it.path == shown, func() {
 				s := a.session(sid)
 				if s == nil {
 					return
@@ -265,41 +265,50 @@ func (a *App) filesSide(c *ui.Context, pal *palette, s *proto.Session) {
 			row.Drag(fileDrag{host: h.name, path: it.path})
 			a.dropTarget(row, pal, pid, it.parent)
 		}
-	}).Grow(1).MinHeight(0).Padding(0, 10, 16, 10)
+	})
+	tree.Key("files").Style(style.Grow(1), style.MinHeight(0), style.Padding(0, 10, 16, 10))
+	fs.places[filesKey(h, root)] = tree
 	// Dropped below the rows, files go into the root.
-	a.dropTarget(tree, pal, pid, root)
+	a.dropTarget(tree.Element, pal, pid, root)
 }
 
 // dropTarget makes an element of the Files tab take files dropped from
 // the file manager, which go into dir (dropInto), showing it would while
 // they are over it.
 func (a *App) dropTarget(e ui.Element, pal *palette, pane, dir string) {
-	if a.confirm != nil && a.confirm.open {
-		return
-	}
-	if files := e.DroppedFiles(); len(files) > 0 {
+	over := ui.NewSignal(false)
+	e.OnFileDrop(func(files []string) {
 		files = slices.Clone(files)
 		a.defer_(func() { a.dropInto(pane, dir, files) })
-	}
-	if e.FileDragOver() {
-		e.Background(pal.accent.Alpha(0.12))
-	}
+	})
+	e.OnFileDragOver(func(in bool) {
+		over.Set(in)
+	})
+	e.Style(style.Dynamic(func() style.Attr {
+		if over.Get() {
+			return style.Background(pal.accent.Alpha(0.12))
+		}
+		return style.Of()
+	}))
 }
 
 // treeEntry is a file of the Files tab's tree, which a click opens in the
 // viewer; faded, it is one git ignores.
-func (a *App) treeEntry(c *ui.Context, pal *palette, it fileItem, current bool, open func()) ui.Element {
-	row := treeRow(c, pal, it.depth, current).Tooltip(it.rel)
+func (a *App) treeEntry(pal *palette, it fileItem, current bool, open func()) ui.Element {
+	row := treeRow(pal, it.depth, current).Tooltip(it.rel)
 	if it.Ignored {
-		row.Opacity(0.55)
+		// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
+		row.Style(ui.LiveOpacity(0.55))
 	}
-	if row.Clicked() {
+	row.OnClick(func() {
 		open()
-	}
+		a.bump()
+	})
 	row.Children(func() {
-		ui.Box(c).Size(9, 9).Shrink(0)
-		fileIconImage(c, pal, it.Name, false, false)
-		ui.Text(c, it.Name).FontSize(12.5).TextColor(pal.text).SingleLine().Ellipsis("…").MinWidth(0)
+		ui.Box().Style(style.Width(9), style.Height(9), style.NoShrink(true))
+		fileIconImage(pal, it.Name, false, false)
+		// TODO(mygo 1.0): .TextColor(pal.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(it.Name).Style(style.FontSize(12.5), style.TextColor(pal.text), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
 	})
 	return row
 }
@@ -334,7 +343,8 @@ func (a *App) fetchDir(h *host, dir string, ignored bool, stamp string) *dirList
 // fileViewer is the viewer of a file of Files: its text, which it reads
 // again as the worktree changes, and every few seconds while an agent
 // works, while the user has no edits of it to save.
-func (a *App) fileViewer(c *ui.Context, pal *palette, s *proto.Session, fv *fileView) {
+func (a *App) fileViewer(pal *palette, s *proto.Session, fv *fileView) {
+	c := ui.Current()
 	h := a.hostOf(fv.pane)
 	stamp := ""
 	if p := withGit(s, s.PaneByID(fv.pane)); p != nil {
@@ -342,7 +352,7 @@ func (a *App) fileViewer(c *ui.Context, pal *palette, s *proto.Session, fv *file
 	}
 	working := sessionWorking(s)
 	if working {
-		c.After(3 * time.Second)
+		a.bumpLater(c, 3*time.Second)
 	}
 	editing := fv.st != nil && (fv.st.Buffer.Modified() || fv.edits.saving)
 	if !fv.busy && !editing && h.cl != nil && (fv.fetched.IsZero() || fv.stamp != stamp || working && time.Since(fv.fetched) > 3*time.Second) {
@@ -350,34 +360,38 @@ func (a *App) fileViewer(c *ui.Context, pal *palette, s *proto.Session, fv *file
 	}
 
 	dir, name := path.Split(fv.rel)
-	a.viewerHeader(c, pal, s, fileIcon, name, editing, func() {
+	a.viewerHeader(pal, s, fileIcon, name, editing, func() {
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if dir = strings.TrimSuffix(dir, "/"); dir != "" {
-			ui.Text(c, dir).FontSize(13).TextColor(pal.textFaint).SingleLine().Ellipsis("…").Shrink(2).MinWidth(0).Tooltip(fv.path)
+			// TODO(mygo 1.0): .TextColor(pal.textFaint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(dir).Style(style.FontSize(13), style.TextColor(pal.textFaint), style.SingleLine(true), style.Ellipsis("…"), style.Shrink(2), style.MinWidth(0)).Tooltip(fv.path)
 		}
 	}, func() {
-		a.wrapButton(c, pal)
+		a.wrapButton(pal)
 		if !h.remote() && !fv.gone {
 			full := fv.path
-			iconButton(c, "open", openFileIcon, locales.ChangesOpenFile(), pal, func() { openPath(full) })
+			iconButton("open", openFileIcon, locales.ChangesOpenFile(), pal, func() { openPath(full) })
 		}
 	})
+	// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	switch {
 	case fv.gone:
-		a.sideMessage(c, pal, locales.FilesGone(), fv.rel)
+		a.sideMessage(pal, locales.FilesGone(), fv.rel)
 	case fv.large:
-		a.sideMessage(c, pal, locales.ChangesTooLarge(), "")
+		a.sideMessage(pal, locales.ChangesTooLarge(), "")
 	case fv.binary:
-		a.sideMessage(c, pal, locales.ChangesBinary(), "")
+		a.sideMessage(pal, locales.ChangesBinary(), "")
 	case fv.st == nil && fv.err != "":
-		a.sideMessage(c, pal, locales.FilesCantReadFile(), fv.err)
+		a.sideMessage(pal, locales.FilesCantReadFile(), fv.err)
 	case fv.st == nil:
-		ui.Column(c).Grow(1).Center().Children(func() { ui.Spinner(c) })
+		ui.Column().Style(style.Grow(1), style.Align(style.Center), style.Justify(style.Center)).Children(func() { ui.Spinner() })
 	default:
-		fv.st.Font = ui.Font{Family: a.termFamily(), Size: max(a.set.FontSize-1, 10)}
-		fv.st.Theme = a.codeTheme(c, pal)
+		fv.st.Font = editor.Font{Family: a.termFamily(), Size: max(a.set.FontSize-1, 10)}
+		fv.st.Theme = a.codeTheme(pal)
 		fv.st.NoScrollPastEnd = true
 		fv.st.SoftWrap = a.set.WrapLines
-		editor.View(c.Key("text-"+fv.path), fv.st).Grow(1).FillWidth().MinHeight(0)
+		view := editor.View(fv.st)
+		view.Key("text-"+fv.path).Style(style.Grow(1), style.Width(style.Fill), style.MinHeight(0))
 	}
 }
 

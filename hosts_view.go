@@ -10,6 +10,7 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/plugins/updater"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"kero/internal/proto"
@@ -38,98 +39,106 @@ func (a *App) hostNeedsRow(h *host) bool {
 // hostLine is a host in the sidebar while it needs a row of its own: its
 // header, which tells how the app stands with it, then what keeps its
 // sessions from showing, and what to do about it.
-func (a *App) hostLine(c *ui.Context, pal *palette, h *host, top float32) {
-	a.hostHeader(c, pal, h, top)
-	a.hostNote(c, pal, h)
+func (a *App) hostLine(pal *palette, h *host, top float32) {
+	a.hostHeader(pal, h, top)
+	a.hostNote(pal, h)
 }
 
 // hostHeader is a remote host's name, with how the app stands with it: a
 // dot while it connects or failed to, a chip when Kero there wants
 // updating.
-func (a *App) hostHeader(c *ui.Context, pal *palette, h *host, top float32) {
-	hdr := ui.Row(c.Key("host-"+h.name)).Height(30).Margin(top, 0, 2, 0).Padding(0, 6, 0, 8).Gap(7).AlignItems(ui.Center).Radius(6)
-	hovered := hdr.Hovered()
-	pointerTooltip(c, hdr, "tip-host-"+h.name, a.hostTip(h))
+func (a *App) hostHeader(pal *palette, h *host, top float32) {
+	hdr := ui.Row().Key("host-"+h.name).Style(style.Height(30), style.Margin(top, 0, 2, 0), style.Padding(0, 6, 0, 8), style.Gap(7), style.Align(style.Center), style.Radius(6))
+	hovered := ui.NewSignal(false)
+	tipHover := pointerTooltip(hdr, "tip-host-"+h.name, a.hostTip(h))
+	hdr.OnHover(func(in bool) {
+		hovered.Set(in)
+		tipHover(in)
+	})
 	hdr.ContextMenu(func(m *ui.Menu) { a.hostMenu(m, h) })
 	hdr.Children(func() {
-		ui.Icon(c, hostIcon).Size(14, 14).TextColor(pal.hostColor(h)).Shrink(0)
-		ui.Text(c, h.name).FontSize(13).FontWeight(650).TextColor(pal.text).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1)
-		ui.Spacer(c)
-		a.hostState(c, pal, h)
-		if hovered && h.conn == connReady {
-			b := ui.ButtonBase(c.Key("add")).Size(20, 20).Radius(5).Center().TextColor(pal.textMuted).
+		// TODO(mygo 1.0): .TextColor(pal.hostColor(h)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Icon(hostIcon).Style(style.Width(14), style.Height(14), style.TextColor(pal.hostColor(h)), style.NoShrink(true))
+		// TODO(mygo 1.0): .TextColor(pal.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(h.name).Style(style.FontSize(13), style.FontWeight(650), style.TextColor(pal.text), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1))
+		ui.Spacer()
+		a.hostState(pal, h)
+		ui.Show(func() bool { return hovered.Get() && h.conn == connReady }, func() {
+			// TODO(mygo 1.0): .TextColor(pal.textMuted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			b := ui.ButtonBase().Key("add").Style(style.Width(20), style.Height(20), style.Radius(5), style.Align(style.Center), style.Justify(style.Center), style.TextColor(pal.textMuted)).
 				Label(locales.NewSessionIn(h.name)).Tooltip(locales.ActionNewSession())
-			if b.Hovered() {
-				b.Background(pal.rowHover).TextColor(pal.text)
-			}
-			b.Children(func() { ui.Icon(c, plusIcon).Size(13, 13) })
-			if b.Clicked() {
+			b.Style(style.Hover(style.Background(pal.rowHover), style.TextColor(pal.text)))
+			b.Children(func() { ui.Icon(plusIcon).Style(style.Width(13), style.Height(13)) })
+			b.OnClick(func() {
 				a.newSessionOn(h, "")
-			}
-		}
+			})
+		})
 	})
 }
 
 // hostTag names a remote host in its color, after the name of one of its
 // groups, faded while the app has lost it.
-func (a *App) hostTag(c *ui.Context, pal *palette, h *host) {
+func (a *App) hostTag(pal *palette, h *host) {
 	col := pal.hostColor(h)
-	tag := ui.Row(c.Key("host")).Height(18).Padding(0, 6).Radius(5).AlignItems(ui.Center).Shrink(0).
-		Background(col.Alpha(0.14)).Tooltip(a.hostTip(h))
+	// TODO(mygo 1.0): .Background(col.Alpha(0.14)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	tag := ui.Row().Key("host").Style(style.Height(18), style.Padding(0, 6), style.Radius(5), style.Align(style.Center), style.NoShrink(true), style.Background(col.Alpha(0.14))).Tooltip(a.hostTip(h))
 	if h.conn != connReady {
-		tag.Opacity(0.55)
+		// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
+		tag.Style(ui.LiveOpacity(0.55))
 	}
 	tag.Children(func() {
-		ui.Text(c, h.name).FontSize(11.5).FontWeight(600).TextColor(col).SingleLine()
+		// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(h.name).Style(style.FontSize(11.5), style.FontWeight(600), style.TextColor(col), style.SingleLine(true))
 	})
 }
 
 // hostState says how the app stands with a host, at the end of its row,
 // or of its first group's header: a dot while it connects or failed to,
 // a chip when Kero there wants updating or kerod restarting.
-func (a *App) hostState(c *ui.Context, pal *palette, h *host) {
+func (a *App) hostState(pal *palette, h *host) {
+	// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	switch {
 	case h.busy != "":
-		ui.Spinner(c).Size(12, 12)
+		ui.Spinner().Style(style.Width(12), style.Height(12))
 	case h.conn == connConnecting && h.loaded:
-		a.hostDot(c, pal, pal.attention, locales.HostReconnecting())
+		a.hostDot(pal, pal.attention, locales.HostReconnecting())
 	case h.conn == connConnecting:
-		a.hostDot(c, pal, pal.textFaint, locales.StatusConnecting())
+		a.hostDot(pal, pal.textFaint, locales.StatusConnecting())
 	case h.conn == connFailed:
-		a.hostDot(c, pal, pal.danger, a.hostProblem(h))
+		a.hostDot(pal, pal.danger, a.hostProblem(h))
 	case h.conn == connVersion || h.behind():
-		b := ui.ButtonBase(c.Key("update")).Height(22).Padding(0, 7).Gap(5).Radius(11).AlignItems(ui.Center).
+		b := ui.ButtonBase().Key("update").Style(style.Height(22), style.Padding(0, 7), style.Gap(5), style.Radius(11), style.Align(style.Center)).
 			Label(locales.HostUpdateAction(h.name)).Tooltip(a.hostVersionDetail(h))
-		if b.Hovered() {
-			b.Background(pal.rowHover)
-		}
+		b.Style(style.Hover(style.Background(pal.rowHover)))
 		b.Children(func() {
-			ui.Box(c).Size(6, 6).Radius(3).Background(pal.attention)
-			ui.Text(c, locales.CommonUpdate()).FontSize(12).FontWeight(500).TextColor(pal.attention).SingleLine()
+			// TODO(mygo 1.0): .Background(pal.attention) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Box().Style(style.Width(6), style.Height(6), style.Radius(3), style.Background(pal.attention))
+			// TODO(mygo 1.0): .TextColor(pal.attention) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(locales.CommonUpdate()).Style(style.FontSize(12), style.FontWeight(500), style.TextColor(pal.attention), style.SingleLine(true))
 		})
-		if b.Clicked() {
+		b.OnClick(func() {
 			a.offerHostUpdate(h)
-		}
-	case h.stale():
-		b := ui.ButtonBase(c.Key("restart")).Height(22).Padding(0, 7).Gap(5).Radius(11).AlignItems(ui.Center).
-			Label(locales.HostRestartAction(h.name)).Tooltip(locales.HostStaleTip(h.name, h.daemonApp, h.info.Kero))
-		if b.Hovered() {
-			b.Background(pal.rowHover)
-		}
-		b.Children(func() {
-			ui.Box(c).Size(6, 6).Radius(3).Background(pal.attention)
-			ui.Text(c, locales.CommonRestart()).FontSize(12).FontWeight(500).TextColor(pal.attention).SingleLine()
 		})
-		if b.Clicked() {
+	case h.stale():
+		b := ui.ButtonBase().Key("restart").Style(style.Height(22), style.Padding(0, 7), style.Gap(5), style.Radius(11), style.Align(style.Center)).
+			Label(locales.HostRestartAction(h.name)).Tooltip(locales.HostStaleTip(h.name, h.daemonApp, h.info.Kero))
+		b.Style(style.Hover(style.Background(pal.rowHover)))
+		b.Children(func() {
+			// TODO(mygo 1.0): .Background(pal.attention) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Box().Style(style.Width(6), style.Height(6), style.Radius(3), style.Background(pal.attention))
+			// TODO(mygo 1.0): .TextColor(pal.attention) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(locales.CommonRestart()).Style(style.FontSize(12), style.FontWeight(500), style.TextColor(pal.attention), style.SingleLine(true))
+		})
+		b.OnClick(func() {
 			a.offerHostRestart(h)
-		}
+		})
 	}
 }
 
 // hostDot says how the app stands with a host: a dot, and its words as
 // the tooltip.
-func (a *App) hostDot(c *ui.Context, pal *palette, col ui.Color, label string) {
-	ui.Box(c).Size(7, 7).Radius(3.5).Background(col).Shrink(0).Margin(0, 4, 0, 0).Label(label).Tooltip(label)
+func (a *App) hostDot(pal *palette, col style.Color, label string) {
+	ui.Box().Style(style.Width(7), style.Height(7), style.Radius(3.5), style.Background(col), style.NoShrink(true), style.Margin(0, 4, 0, 0)).Label(label).Tooltip(label)
 }
 
 // hostTip tells what a host is: its address, and Kero there.
@@ -157,8 +166,9 @@ func (a *App) hostProblem(h *host) string {
 
 // hostNote says, under a host's header, what keeps its sessions from
 // showing, and what to do about it.
-func (a *App) hostNote(c *ui.Context, pal *palette, h *host) {
-	ui.Column(c.Key("note-"+h.name)).Margin(0, 0, 6, 0).Padding(8, 10).Gap(6).Radius(8).Background(pal.chip).Children(func() {
+func (a *App) hostNote(pal *palette, h *host) {
+	// TODO(mygo 1.0): .Background(pal.chip) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Column().Key("note-"+h.name).Style(style.Margin(0, 0, 6, 0), style.Padding(8, 10), style.Gap(6), style.Radius(8), style.Background(pal.chip)).Children(func() {
 		var title, detail string
 		switch {
 		case h.busy == "install":
@@ -178,84 +188,89 @@ func (a *App) hostNote(c *ui.Context, pal *palette, h *host) {
 				detail += "\n" + locales.HostAuthHint(h.addr.String())
 			}
 		}
-		ui.Text(c, title).FontSize(12.5).FontWeight(600).TextColor(pal.text)
+		// TODO(mygo 1.0): .TextColor(pal.text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(title).Style(style.FontSize(12.5), style.FontWeight(600), style.TextColor(pal.text))
 		if detail != "" {
-			ui.Text(c, detail).FontSize(12).TextColor(pal.textMuted).LineHeight(1.35).Selectable()
+			// TODO(mygo 1.0): .TextColor(pal.textMuted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(detail).Style(style.FontSize(12), style.TextColor(pal.textMuted), style.LineHeight(1.35)).Selectable()
 		}
 		if h.busy != "" {
 			return
 		}
-		ui.Row(c).Gap(6).Margin(2, 0, 0, 0).Children(func() {
+		ui.Row().Style(style.Gap(6), style.Margin(2, 0, 0, 0)).Children(func() {
 			switch {
 			case h.conn == connVersion:
-				if smallButton(c, "update", locales.CommonUpdate(), true, pal) {
+				smallButton("update", locales.CommonUpdate(), true, pal, func() {
 					a.offerHostUpdate(h)
-				}
+				})
 			case errors.Is(h.errKind, remote.ErrNotInstalled):
-				if smallButton(c, "install", locales.HostInstall(), true, pal) {
+				smallButton("install", locales.HostInstall(), true, pal, func() {
 					a.installOnHost(h)
-				}
+				})
 			}
-			if h.conn == connFailed && smallButton(c, "retry", locales.CommonTryAgain(), !errors.Is(h.errKind, remote.ErrNotInstalled), pal) {
-				a.reconnectHost(h)
+			if h.conn == connFailed {
+				smallButton("retry", locales.CommonTryAgain(), !errors.Is(h.errKind, remote.ErrNotInstalled), pal, func() {
+					a.reconnectHost(h)
+				})
 			}
 		})
 	})
 }
 
 // smallButton is a button for a sidebar's note.
-func smallButton(c *ui.Context, key, label string, primary bool, pal *palette) bool {
-	b := ui.ButtonBase(c.Key(key)).Height(24).Padding(0, 10).Radius(6).AlignItems(ui.Center).Label(label)
+func smallButton(key, label string, primary bool, pal *palette, onClick func()) ui.Element {
+	b := ui.ButtonBase().Key(key).Style(style.Height(24), style.Padding(0, 10), style.Radius(6), style.Align(style.Center)).Label(label)
 	bg, fg := pal.control, pal.text
 	if primary {
-		bg, fg = pal.accent, ui.Hex("#ffffff")
+		bg, fg = pal.accent, style.Hex("#ffffff")
 	}
-	if b.Hovered() {
-		bg = bg.Mix(pal.text, 0.06)
-	}
-	b.Background(bg).TextColor(fg).Children(func() {
-		ui.Text(c, label).FontSize(12).FontWeight(500).SingleLine()
+	hover := bg.Mix(pal.text, 0.06)
+	b.Style(style.Background(bg), style.TextColor(fg), style.Hover(style.Background(hover))).Children(func() {
+		ui.Text(label).Style(style.FontSize(12), style.FontWeight(500), style.SingleLine(true))
 	})
-	return b.Clicked()
+	b.OnClick(onClick)
+	return b
 }
 
 // hostMenu is a host header's context menu.
 func (a *App) hostMenu(m *ui.Menu, h *host) {
 	ready := h.conn == connReady
-	if m.Item(locales.ActionNewSession()).Disabled(!ready).Chosen() {
+	m.Item(locales.ActionNewSession()).Disabled(!ready).OnClick(func() {
 		a.newSessionOn(h, "")
-	}
-	if m.Item(locales.ActionOpenProject()).Disabled(!ready).Chosen() {
+	})
+	m.Item(locales.ActionOpenProject()).Disabled(!ready).OnClick(func() {
 		a.openProjectOn(h)
-	}
+	})
 	m.Separator()
-	if m.Item(locales.HostReconnect()).Chosen() {
+	m.Item(locales.HostReconnect()).OnClick(func() {
 		a.reconnectHost(h)
-	}
-	if m.Item(locales.HostRestartAction(h.name)).Disabled(h.rc == nil || h.busy != "").Chosen() {
+	})
+	m.Item(locales.HostRestartAction(h.name)).Disabled(h.rc == nil || h.busy != "").OnClick(func() {
 		a.offerHostRestart(h)
-	}
+	})
 	if h.info.Server || h.conn == connVersion {
-		if m.Item(locales.HostUpdateAction(h.name)).Disabled(h.rc == nil || h.busy != "" || !released(mygo.App.Version())).Chosen() {
+		m.Item(locales.HostUpdateAction(h.name)).Disabled(h.rc == nil || h.busy != "" || !released(mygo.App.Version())).OnClick(func() {
 			a.offerHostUpdate(h)
-		}
+		})
 	}
 	if errors.Is(h.errKind, remote.ErrNotInstalled) {
-		if m.Item(locales.HostInstall()).Disabled(h.busy != "").Chosen() {
+		m.Item(locales.HostInstall()).Disabled(h.busy != "").OnClick(func() {
 			a.installOnHost(h)
-		}
+		})
 	}
 	a.colorMenu(m, h)
 	m.Separator()
-	if m.Item(locales.HostCopyAddress()).Chosen() {
-		a.copyText = h.addr.String()
-	}
-	if m.Item(locales.HostSettings()).Chosen() {
+	// TODO(mygo 1.0): this handler changes a.copyText, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+	m.Item(locales.HostCopyAddress()).OnClick(func() {
+		a.copy(h.addr.String())
+	})
+	m.Item(locales.HostSettings()).OnClick(func() {
 		a.openSettings("hosts")
-	}
-	if m.Item(locales.HostRemove()).Chosen() {
+	})
+	// TODO(mygo 1.0): this handler changes a.confirm, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+	m.Item(locales.HostRemove()).OnClick(func() {
 		a.confirm = a.removeHostConfirmation(h)
-	}
+	})
 }
 
 // reconnectHost connects to a host again, now, with a new connection.

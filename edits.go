@@ -4,6 +4,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 
@@ -245,27 +246,29 @@ func (a *App) askToSave(ts []editTarget, then func()) {
 
 // closeButton closes the viewer: a dot while it has edits to save, as an
 // editor's tab shows, the cross as the pointer comes over it.
-func closeButton(c *ui.Context, pal *palette, label string, dirty bool, fn func()) {
+func closeButton(pal *palette, label string, dirty bool, fn func()) {
 	if dirty {
 		label = locales.ViewerUnsaved() + " — " + label
 	}
-	b := ui.ButtonBase(c.Key("close-side")).Size(28, 26).Radius(6).Center().TextColor(pal.textMuted).Label(label).Tooltip(label)
-	hovered := b.Hovered() || b.Pressed()
-	if b.Pressed() {
-		b.Background(pal.rowHover.Alpha(0.12))
-	} else if hovered {
-		b.Background(pal.rowHover).TextColor(pal.text)
-	}
+	// TODO(mygo 1.0): .TextColor(pal.textMuted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	b := ui.ButtonBase().Key("close-side").Style(style.Width(28), style.Height(26), style.Radius(6), style.Align(style.Center), style.Justify(style.Center), style.TextColor(pal.textMuted)).Label(label).Tooltip(label)
+	hovered := ui.NewSignal(false)
+	b.OnHover(hovered.Set)
+	b.Style(
+		style.Hover(style.Background(pal.rowHover), style.TextColor(pal.text)),
+		style.Pressed(style.Background(pal.rowHover.Alpha(0.12))),
+	)
 	b.Children(func() {
-		if dirty && !hovered {
-			ui.Box(c).Size(8, 8).Radius(4).Background(pal.textMuted)
-			return
-		}
-		ui.Icon(c, closeIcon).Size(16, 16)
+		ui.Show(func() bool { return dirty && !hovered.Get() }, func() {
+			// TODO(mygo 1.0): .Background(pal.textMuted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Box().Style(style.Width(8), style.Height(8), style.Radius(4), style.Background(pal.textMuted))
+		}, func() {
+			ui.Icon(closeIcon).Style(style.Width(16), style.Height(16))
+		})
 	})
-	if b.Clicked() {
+	b.OnClick(func() {
 		fn()
-	}
+	})
 }
 
 // bufferText is a buffer's text as its file has it, its line endings too.
