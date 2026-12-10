@@ -199,7 +199,8 @@ func shellQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''
 // with a passphrase needs the agent, and a host's key needs trusting in a
 // terminal first. It notices a dead link itself, as the mux does.
 func sshArgs(a Addr) []string {
-	args := []string{"-T",
+	args := []string{
+		"-T",
 		"-o", "BatchMode=yes",
 		"-o", "ConnectTimeout=15",
 		"-o", "ServerAliveInterval=10",

@@ -10,7 +10,7 @@ import (
 func TestEnvironmentOmitsDisabledEntries(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config")
 	t.Setenv("KERO_CONFIG", path)
-	if err := os.WriteFile(path, []byte("env = KERO_TEST_CHOICE=first\nenv = KERO_TEST_CHOICE=second\nenv-disabled = KERO_TEST_DISABLED=value\n"), 0600); err != nil {
+	if err := os.WriteFile(path, []byte("env = KERO_TEST_CHOICE=first\nenv = KERO_TEST_CHOICE=second\nenv-disabled = KERO_TEST_DISABLED=value\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	d := &Daemon{dir: t.TempDir()}

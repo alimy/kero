@@ -611,8 +611,13 @@ func TestWithinDir(t *testing.T) {
 		dir, root string
 		want      bool
 	}{
-		{"/a/b", "/a/b", true}, {"/a/b/c", "/a/b", true}, {"/a/bc", "/a/b", false}, {"/a", "/a/b", false},
-		{`C:\code\kero\x`, `C:\code\kero`, true}, {`C:\code\kerox`, `C:\code\kero`, false}, {"/a/b", "/a/b/", true},
+		{"/a/b", "/a/b", true},
+		{"/a/b/c", "/a/b", true},
+		{"/a/bc", "/a/b", false},
+		{"/a", "/a/b", false},
+		{`C:\code\kero\x`, `C:\code\kero`, true},
+		{`C:\code\kerox`, `C:\code\kero`, false},
+		{"/a/b", "/a/b/", true},
 	} {
 		if got := withinDir(c.dir, c.root); got != c.want {
 			t.Errorf("withinDir(%q, %q) = %v", c.dir, c.root, got)

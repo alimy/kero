@@ -111,8 +111,10 @@ func (a *App) askCloseWorktree(id string) {
 				return func() { a.endSession(id, proto.CloseParams{ID: id, RemoveWorktree: true, Force: force}) }
 			}
 			path := h.shortDir(wc.Path)
-			cf := &confirmation{open: true, title: locales.WorktreeRemoveTitle(name),
-				action: locales.WorktreeRemove(), run: remove(false), alt: locales.WorktreeKeep(), altRun: keep}
+			cf := &confirmation{
+				open: true, title: locales.WorktreeRemoveTitle(name),
+				action: locales.WorktreeRemove(), run: remove(false), alt: locales.WorktreeKeep(), altRun: keep,
+			}
 			switch {
 			case wc.Files > 0:
 				cf.detail = locales.WorktreeRemoveDirty(wc.Files, path, wc.Branch)

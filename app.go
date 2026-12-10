@@ -211,8 +211,10 @@ type confirmation struct {
 }
 
 func newApp() *App {
-	a := &App{terms: map[string]*termEntry{}, webs: map[string]*webEntry{}, statuses: map[string]proto.Status{}, active: true, focused: true,
-		refs: map[string]*ui.Element{}, focus: map[string]string{}, arrived: map[string]bool{}, rev: ui.NewSignal(0)}
+	a := &App{
+		terms: map[string]*termEntry{}, webs: map[string]*webEntry{}, statuses: map[string]proto.Status{}, active: true, focused: true,
+		refs: map[string]*ui.Element{}, focus: map[string]string{}, arrived: map[string]bool{}, rev: ui.NewSignal(0),
+	}
 	a.loadPrefs()
 	a.loadBackup()
 	a.set = settings.Load()
@@ -783,8 +785,10 @@ func (a *App) watchReturn() {
 }
 
 func (a *App) termFont() terminal.Font {
-	f := terminal.Font{Family: a.termFamily(), Size: a.set.FontSize, Weight: a.set.FontWeight,
-		CellWidth: a.set.CellWidth, LineHeight: a.set.LineHeight, Thicken: a.set.Thicken}
+	f := terminal.Font{
+		Family: a.termFamily(), Size: a.set.FontSize, Weight: a.set.FontWeight,
+		CellWidth: a.set.CellWidth, LineHeight: a.set.LineHeight, Thicken: a.set.Thicken,
+	}
 	f.Features = a.fontFeatures()
 	return f
 }

@@ -126,9 +126,11 @@ func (a *App) conversationItems() []paletteItem {
 		} else {
 			detail += " · " + ago(cv.Updated, now)
 		}
-		items = append(items, paletteItem{conv: cv, title: cv.Label(), detail: detail,
+		items = append(items, paletteItem{
+			conv: cv, title: cv.Label(), detail: detail,
 			words: cv.Title + " " + cv.Name + " " + cv.Dir + " " + cv.Agent + " " + cv.ID,
-			run:   func() { a.resumeConversation(cv.host, cv.Conversation) }})
+			run:   func() { a.resumeConversation(cv.host, cv.Conversation) },
+		})
 	}
 	return items
 }
@@ -183,8 +185,10 @@ func (a *App) paletteItems() []paletteItem {
 			if h.remote() {
 				detail = h.name + " · " + detail
 			}
-			items = append(items, paletteItem{session: s, title: s.DisplayName(a.set.SessionName), detail: detail + " · " + h.shortDir(s.WorkDir()),
-				run: func() { delete(a.prefs.Collapsed, s.Project); a.selectSession(id) }})
+			items = append(items, paletteItem{
+				session: s, title: s.DisplayName(a.set.SessionName), detail: detail + " · " + h.shortDir(s.WorkDir()),
+				run: func() { delete(a.prefs.Collapsed, s.Project); a.selectSession(id) },
+			})
 		}
 	}
 	var cmds []paletteItem
@@ -192,21 +196,27 @@ func (a *App) paletteItems() []paletteItem {
 	en := locales.In("en")
 	// An address typed opens in a browser beside the pane the user is in.
 	if q := strings.TrimSpace(a.pal.query); proto.IsAddress(q) && a.session(a.selected) != nil {
-		cmds = append(cmds, paletteItem{title: locales.PaletteOpenInBrowser(), detail: proto.BrowserURL(q), top: true,
-			run: func() { a.openBrowser(q) }})
+		cmds = append(cmds, paletteItem{
+			title: locales.PaletteOpenInBrowser(), detail: proto.BrowserURL(q), top: true,
+			run: func() { a.openBrowser(q) },
+		})
 	}
 	for _, act := range actions.All {
 		id := act.ID
-		cmds = append(cmds, paletteItem{title: strings.TrimSuffix(actionTitle(act.ID), "…"), keys: actions.Glyphs(actions.Keys(act, a.set.Shortcuts)),
-			words: act.Title + " " + actionWords[id], run: func() { a.run(id, nil) }})
+		cmds = append(cmds, paletteItem{
+			title: strings.TrimSuffix(actionTitle(act.ID), "…"), keys: actions.Glyphs(actions.Keys(act, a.set.Shortcuts)),
+			words: act.Title + " " + actionWords[id], run: func() { a.run(id, nil) },
+		})
 	}
 	for _, page := range settingsPages {
 		id := page.id
 		cmds = append(cmds, paletteItem{title: locales.PaletteSettingsPage(page.title()), words: "settings preferences " + id + " " + pageWords[id], run: func() { a.openSettings(id) }})
 	}
 	cmds = append(cmds, a.awakeCommands()...)
-	cmds = append(cmds, paletteItem{title: locales.PaletteRestartService(), detail: locales.PaletteRestartServiceDetail(),
-		words: en.PaletteRestartService() + " " + en.PaletteRestartServiceDetail(), run: a.restartDaemon})
+	cmds = append(cmds, paletteItem{
+		title: locales.PaletteRestartService(), detail: locales.PaletteRestartServiceDetail(),
+		words: en.PaletteRestartService() + " " + en.PaletteRestartServiceDetail(), run: a.restartDaemon,
+	})
 	for _, p := range a.st.Projects {
 		id := p.ID
 		h := a.hostOf(id)

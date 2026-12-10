@@ -197,7 +197,6 @@ func toggle(on *bool, pal *palette) ui.Element {
 			s.Shadow(s.BoxShadow{X: 0, Y: 1, Blur: 2, Spread: 0, Color: s.RGBA(0, 0, 0, 0.22)}, s.BoxShadow{X: 0, Y: 0, Blur: 0, Spread: 0.5, Color: s.RGBA(0, 0, 0, 0.06)}),
 			s.X(func() float32 { return b2f(value.Get()) * 16 }),
 		)
-
 	})
 	return sw
 }

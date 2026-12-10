@@ -188,8 +188,10 @@ func cookies(op, domain string, load []proto.Cookie) (*proto.BrowserResult, erro
 		}
 		out := make([]proto.Cookie, 0, len(list))
 		for _, c := range list {
-			pc := proto.Cookie{Name: c.Name, Value: c.Value, Domain: c.Domain, Path: c.Path, Expires: -1,
-				HTTPOnly: c.HTTPOnly, Secure: c.Secure, SameSite: "Lax"}
+			pc := proto.Cookie{
+				Name: c.Name, Value: c.Value, Domain: c.Domain, Path: c.Path, Expires: -1,
+				HTTPOnly: c.HTTPOnly, Secure: c.Secure, SameSite: "Lax",
+			}
 			if pc.Path == "" {
 				pc.Path = "/"
 			}
@@ -210,8 +212,10 @@ func cookies(op, domain string, load []proto.Cookie) (*proto.BrowserResult, erro
 	case "load":
 		var skipped []string
 		for _, pc := range load {
-			c := mygo.Cookie{Name: pc.Name, Value: pc.Value, Domain: pc.Domain, Path: pc.Path,
-				Secure: pc.Secure, HTTPOnly: pc.HTTPOnly, SameSite: mygo.CookieSameSite(strings.ToLower(pc.SameSite))}
+			c := mygo.Cookie{
+				Name: pc.Name, Value: pc.Value, Domain: pc.Domain, Path: pc.Path,
+				Secure: pc.Secure, HTTPOnly: pc.HTTPOnly, SameSite: mygo.CookieSameSite(strings.ToLower(pc.SameSite)),
+			}
 			if c.SameSite == mygo.CookieSameSiteNone && !c.Secure {
 				c.SameSite = mygo.CookieSameSiteLax
 			}

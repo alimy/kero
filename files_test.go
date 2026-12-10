@@ -1075,9 +1075,11 @@ func TestFilesRowMenu(t *testing.T) {
 	}
 	tt.Frame()
 	menu := tt.Menu()
-	for _, want := range []string{locales.FilesOpenDefault(), locales.FilesRevealIn(fileManager()),
+	for _, want := range []string{
+		locales.FilesOpenDefault(), locales.FilesRevealIn(fileManager()),
 		locales.FilesCopyPath(), locales.FilesCopyRelPath(), locales.FilesSendToAgent(),
-		locales.FilesNewFile(), locales.FilesRename(), locales.FilesDeleteItem()} {
+		locales.FilesNewFile(), locales.FilesRename(), locales.FilesDeleteItem(),
+	} {
 		if !slices.Contains(menu, want) {
 			t.Errorf("the menu has no %q: %q", want, menu)
 		}

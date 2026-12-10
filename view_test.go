@@ -691,8 +691,10 @@ func TestNestedSplitKeys(t *testing.T) {
 	a := testApp(t)
 	s := &a.st.Sessions[0]
 	s.Panes = append(s.Panes, proto.Pane{ID: "c", Shell: "bash", Dir: "/tmp", Status: proto.Idle, Progress: -1})
-	s.Layout = &proto.Layout{Ratio: 0.5, A: &proto.Layout{Pane: "a"},
-		B: &proto.Layout{Row: true, Ratio: 0.5, A: &proto.Layout{Pane: "b"}, B: &proto.Layout{Pane: "c"}}}
+	s.Layout = &proto.Layout{
+		Ratio: 0.5, A: &proto.Layout{Pane: "a"},
+		B: &proto.Layout{Row: true, Ratio: 0.5, A: &proto.Layout{Pane: "b"}, B: &proto.Layout{Pane: "c"}},
+	}
 	tt := ui.NewTester(a.view, 1100, 640)
 	tt.Frame()
 	tt.Frame()
@@ -889,8 +891,12 @@ func TestCommandKeysEditLine(t *testing.T) {
 		mods ui.Modifiers
 		key  ui.Key
 	}{
-		{0, ui.KeyBackspace}, {ui.Super | ui.Shift, ui.KeyBackspace}, {ui.Super, ui.KeyDelete},
-		{0, ui.KeyLeft}, {ui.Super | ui.Shift, ui.KeyLeft}, {ui.Super | ui.Alt, ui.KeyRight},
+		{0, ui.KeyBackspace},
+		{ui.Super | ui.Shift, ui.KeyBackspace},
+		{ui.Super, ui.KeyDelete},
+		{0, ui.KeyLeft},
+		{ui.Super | ui.Shift, ui.KeyLeft},
+		{ui.Super | ui.Alt, ui.KeyRight},
 	} {
 		if o.OnKey(k.mods, k.key) {
 			t.Errorf("%v+%v taken", k.mods, k.key)
@@ -1038,8 +1044,10 @@ func TestSidebarSplitPanes(t *testing.T) {
 	a.terms["a"], a.terms["b"] = &termEntry{}, &termEntry{}
 	s := &a.st.Sessions[0]
 	s.Name = "auth refactor"
-	s.Panes[0] = proto.Pane{ID: "a", Shell: "zsh", Process: "claude", Agent: "claude", Title: "Refactor the auth flow", Dir: "/Users/someone/dev/demo", Status: proto.Working, Progress: -1,
-		Git: &proto.GitInfo{Root: "/Users/someone/dev/demo", Branch: "auth-refactor", Default: "main"}}
+	s.Panes[0] = proto.Pane{
+		ID: "a", Shell: "zsh", Process: "claude", Agent: "claude", Title: "Refactor the auth flow", Dir: "/Users/someone/dev/demo", Status: proto.Working, Progress: -1,
+		Git: &proto.GitInfo{Root: "/Users/someone/dev/demo", Branch: "auth-refactor", Default: "main"},
+	}
 	s.Panes[1] = proto.Pane{ID: "b", Shell: "zsh", Process: "codex", Agent: "codex", Title: "Review the tests", Dir: "/Users/someone/dev/demo", Status: proto.Waiting, Unread: true, Progress: -1, Message: "Allow running npm test?"}
 	s.Panes = append(s.Panes, proto.Pane{ID: "c", Shell: "zsh", Process: "bun", Runtime: "bun", Dir: "/Users/someone/dev/demo/web", Status: proto.Idle, Progress: -1})
 	var l *proto.Layout

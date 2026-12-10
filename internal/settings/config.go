@@ -54,7 +54,8 @@ type key struct {
 }
 
 func boolKey(name, doc string, f func(*Settings) *bool) key {
-	return key{name: name, doc: doc,
+	return key{
+		name: name, doc: doc,
 		get: func(s *Settings) []string { return []string{strconv.FormatBool(*f(s))} },
 		set: func(s *Settings, v []string) error {
 			b, err := strconv.ParseBool(v[len(v)-1])
@@ -63,11 +64,13 @@ func boolKey(name, doc string, f func(*Settings) *bool) key {
 			}
 			*f(s) = b
 			return nil
-		}}
+		},
+	}
 }
 
 func choiceKey(name, doc string, f func(*Settings) *string, choices ...string) key {
-	return key{name: name, doc: doc + " (" + strings.Join(choices, ", ") + ")",
+	return key{
+		name: name, doc: doc + " (" + strings.Join(choices, ", ") + ")",
 		get: func(s *Settings) []string { return []string{*f(s)} },
 		set: func(s *Settings, v []string) error {
 			c := v[len(v)-1]
@@ -76,17 +79,21 @@ func choiceKey(name, doc string, f func(*Settings) *string, choices ...string) k
 			}
 			*f(s) = c
 			return nil
-		}}
+		},
+	}
 }
 
 func stringKey(name, doc string, f func(*Settings) *string) key {
-	return key{name: name, doc: doc,
+	return key{
+		name: name, doc: doc,
 		get: func(s *Settings) []string { return []string{*f(s)} },
-		set: func(s *Settings, v []string) error { *f(s) = v[len(v)-1]; return nil }}
+		set: func(s *Settings, v []string) error { *f(s) = v[len(v)-1]; return nil },
+	}
 }
 
 func numberKey(name, doc string, get func(*Settings) float64, set func(*Settings, float64)) key {
-	return key{name: name, doc: doc,
+	return key{
+		name: name, doc: doc,
 		get: func(s *Settings) []string { return []string{strconv.FormatFloat(get(s), 'f', -1, 64)} },
 		set: func(s *Settings, v []string) error {
 			n, err := strconv.ParseFloat(v[len(v)-1], 64)
@@ -98,12 +105,14 @@ func numberKey(name, doc string, get func(*Settings) float64, set func(*Settings
 			}
 			set(s, n)
 			return nil
-		}}
+		},
+	}
 }
 
 // mapChoice maps the values of a choice in the file to those of Settings.
 func mapChoice(name, doc string, f func(*Settings) *string, file, ours []string) key {
-	return key{name: name, doc: doc + " (" + strings.Join(file, ", ") + ")",
+	return key{
+		name: name, doc: doc + " (" + strings.Join(file, ", ") + ")",
 		get: func(s *Settings) []string { return []string{file[max(slices.Index(ours, *f(s)), 0)]} },
 		set: func(s *Settings, v []string) error {
 			i := slices.Index(file, v[len(v)-1])
@@ -112,15 +121,17 @@ func mapChoice(name, doc string, f func(*Settings) *string, file, ours []string)
 			}
 			*f(s) = ours[i]
 			return nil
-		}}
+		},
+	}
 }
 
 // dockBadgeKey reads what the Dock's badge counts, and the true and false
 // the key had before it took modes: the number of sessions that need you,
 // and nothing.
-var dockBadgeKey = key{name: "dock-badge",
-	doc: "what the Dock's badge counts: the sessions that need you, those and the finished ones you haven't seen, or nothing (waiting, waiting-and-unread, off)",
-	get: func(s *Settings) []string { return []string{string(s.DockBadge)} },
+var dockBadgeKey = key{
+	name: "dock-badge",
+	doc:  "what the Dock's badge counts: the sessions that need you, those and the finished ones you haven't seen, or nothing (waiting, waiting-and-unread, off)",
+	get:  func(s *Settings) []string { return []string{string(s.DockBadge)} },
 	set: func(s *Settings, v []string) error {
 		switch c := v[len(v)-1]; c {
 		case "waiting":
@@ -141,12 +152,14 @@ var dockBadgeKey = key{name: "dock-badge",
 			}
 		}
 		return nil
-	}}
+	},
+}
 
 // newSessionDirKey takes a folder of the user's too, as ~/… or an
 // absolute path, besides the choices.
-var newSessionDirKey = key{name: "new-session-directory",
-	doc: "where a new session starts (current, project, home, or a folder such as ~/Developer, home when it is gone; sessions on other hosts start in their home)",
+var newSessionDirKey = key{
+	name: "new-session-directory",
+	doc:  "where a new session starts (current, project, home, or a folder such as ~/Developer, home when it is gone; sessions on other hosts start in their home)",
 	get: func(s *Settings) []string {
 		if s.NewSessionDir == "custom" {
 			return []string{s.NewSessionPath}
@@ -164,7 +177,8 @@ var newSessionDirKey = key{name: "new-session-directory",
 			return fmt.Errorf("%q is none of current, project, home, nor a folder as ~/… or an absolute path", c)
 		}
 		return nil
-	}}
+	},
+}
 
 // IsFolderPath tells a folder new-session-directory can name: ~/… or
 // absolute.
@@ -203,7 +217,8 @@ var keys = []key{
 	numberKey("line-height", "a multiple of the font's", func(s *Settings) float64 { return float64(s.LineHeight) }, func(s *Settings, n float64) { s.LineHeight = float32(n) }),
 	numberKey("cell-width", "the width of terminal cells, a multiple of the font's, from 0.8 to 2; the text keeps its size", func(s *Settings) float64 { return float64(s.CellWidth) }, func(s *Settings, n float64) { s.CellWidth = float32(n) }),
 	boolKey("font-ligatures", "join characters as the font draws them", func(s *Settings) *bool { return &s.Ligatures }),
-	{name: "font-feature", doc: "the font's OpenType features, as Ghostty's: ss01 turns one on, -calt turns one off, cv05=2 picks an alternate; comma-separated or repeated, and applied after font-ligatures", list: true,
+	{
+		name: "font-feature", doc: "the font's OpenType features, as Ghostty's: ss01 turns one on, -calt turns one off, cv05=2 picks an alternate; comma-separated or repeated, and applied after font-ligatures", list: true,
 		get: func(s *Settings) []string { return slices.Clone(s.FontFeatures) },
 		set: func(s *Settings, v []string) error {
 			s.FontFeatures = nil
@@ -223,13 +238,15 @@ var keys = []key{
 				return fmt.Errorf("%s", strings.Join(bad, "; "))
 			}
 			return nil
-		}},
+		},
+	},
 	boolKey("font-thicken", "a heavier stroke, as Ghostty's", func(s *Settings) *bool { return &s.Thicken }),
 	numberKey("minimum-contrast", "the least contrast text keeps with its background, 1 (none) to 21, as Ghostty's", func(s *Settings) float64 { return float64(s.MinContrast) }, func(s *Settings, n float64) { s.MinContrast = float32(min(max(n, 1), 21)) }),
 	choiceKey("window-padding-color", "what the padding around a terminal's text shows: the background, or the colors of the cells beside it, as Ghostty's",
 		func(s *Settings) *string { return &s.PaddingColor }, PaddingColors...),
 	boolKey("dim-unfocused-terminals", "fade the terminals you're not in, when a session has several panes", func(s *Settings) *bool { return &s.DimUnfocused }),
-	{name: "theme", doc: "the theme of the window, its panes and terminals: one of kero's (" + strings.Join(keroThemeNames(), ", ") + "), a Ghostty theme, or light:<theme>,dark:<theme>",
+	{
+		name: "theme", doc: "the theme of the window, its panes and terminals: one of kero's (" + strings.Join(keroThemeNames(), ", ") + "), a Ghostty theme, or light:<theme>,dark:<theme>",
 		get: func(s *Settings) []string {
 			if s.LightTheme == s.DarkTheme {
 				return []string{s.LightTheme}
@@ -254,7 +271,8 @@ var keys = []key{
 				}
 			}
 			return nil
-		}},
+		},
+	},
 	choiceKey("cursor-style", "programs may change it", func(s *Settings) *string { return &s.Cursor }, "block", "bar", "underline"),
 	boolKey("cursor-style-blink", "", func(s *Settings) *bool { return &s.CursorBlink }),
 	boolKey("macos-option-as-alt", "Option sends Alt (Meta) to programs", func(s *Settings) *bool { return &s.OptionAsAlt }),
@@ -264,7 +282,8 @@ var keys = []key{
 	mapChoice("right-click-action", "", func(s *Settings) *string { return &s.RightClick },
 		[]string{"context-menu", "paste", "copy-or-paste"}, []string{"menu", "paste", "copyOrPaste"}),
 
-	{name: "mouse-scroll-multiplier", doc: "how far scrolling goes, as Ghostty's: precision:<n> scales a touchpad's, discrete:<n> is the rows a notch of a mouse wheel scrolls; both comma-separated, or one number for both",
+	{
+		name: "mouse-scroll-multiplier", doc: "how far scrolling goes, as Ghostty's: precision:<n> scales a touchpad's, discrete:<n> is the rows a notch of a mouse wheel scrolls; both comma-separated, or one number for both",
 		get: func(s *Settings) []string {
 			f := func(n float32) string { return strconv.FormatFloat(float64(n), 'f', -1, 32) }
 			return []string{"precision:" + f(s.ScrollPrecision) + ",discrete:" + f(s.ScrollDiscrete)}
@@ -304,10 +323,12 @@ var keys = []key{
 				*dst = f
 			}
 			return nil
-		}},
+		},
+	},
 
 	stringKey("command", "the shell of new panes: empty for your login shell", func(s *Settings) *string { return &s.Shell }),
-	{name: "env", doc: "added to every pane's environment, as NAME=value; repeat it", list: true,
+	{
+		name: "env", doc: "added to every pane's environment, as NAME=value; repeat it", list: true,
 		get: func(s *Settings) []string { return slices.Clone(s.Env) },
 		set: func(s *Settings, v []string) error {
 			// Like the other lists: one bad value is said at the end and
@@ -330,8 +351,10 @@ var keys = []key{
 				return fmt.Errorf("%s", strings.Join(bad, "; "))
 			}
 			return nil
-		}},
-	{name: "env-disabled", doc: "retained environment entries not added to panes, as NAME=value; repeat it", list: true,
+		},
+	},
+	{
+		name: "env-disabled", doc: "retained environment entries not added to panes, as NAME=value; repeat it", list: true,
 		get: func(s *Settings) []string { return slices.Clone(s.DisabledEnv) },
 		set: func(s *Settings, v []string) error {
 			s.DisabledEnv = nil
@@ -351,7 +374,8 @@ var keys = []key{
 				return fmt.Errorf("%s", strings.Join(bad, "; "))
 			}
 			return nil
-		}},
+		},
+	},
 	numberKey("scrollback-limit", "the output each pane keeps, in megabytes; 0 for none", func(s *Settings) float64 { return float64(s.Scrollback) }, func(s *Settings, n float64) { s.Scrollback = int(n) }),
 	numberKey("image-storage-limit", "the most the images a pane's programs show take, in megabytes; 0 for no limit", func(s *Settings) float64 { return float64(s.ImageLimit) }, func(s *Settings, n float64) { s.ImageLimit = int(n) }),
 
@@ -363,7 +387,8 @@ var keys = []key{
 	boolKey("dock-bounce", "once, when a session comes to need you", func(s *Settings) *bool { return &s.BounceDock }),
 
 	boolKey("remote-control", "kero do, kero focus and kero browser drive the app", func(s *Settings) *bool { return &s.RemoteControl }),
-	{name: "host", doc: "another machine whose sessions the app shows, as name=address: [user@]host or ssh://… over SSH, wsl://distro, http(s)://… for kerod's tailnet listener; add remote-control after it to let its programs drive the app, and color=red, orange, amber, green, teal, blue, purple or pink to mark its sessions; repeat it", list: true,
+	{
+		name: "host", doc: "another machine whose sessions the app shows, as name=address: [user@]host or ssh://… over SSH, wsl://distro, http(s)://… for kerod's tailnet listener; add remote-control after it to let its programs drive the app, and color=red, orange, amber, green, teal, blue, purple or pink to mark its sessions; repeat it", list: true,
 		get: func(s *Settings) []string {
 			var out []string
 			for _, h := range s.Hosts {
@@ -396,8 +421,10 @@ var keys = []key{
 				return fmt.Errorf("%s", strings.Join(bad, "; "))
 			}
 			return nil
-		}},
-	{name: "listen", doc: "let Kero on other machines reach this one's sessions: tailnet://:7373 on its Tailscale addresses, tailnet-serve:// for Tailscale Serve; repeat it", list: true,
+		},
+	},
+	{
+		name: "listen", doc: "let Kero on other machines reach this one's sessions: tailnet://:7373 on its Tailscale addresses, tailnet-serve:// for Tailscale Serve; repeat it", list: true,
 		get: func(s *Settings) []string { return slices.Clone(s.Listen) },
 		set: func(s *Settings, v []string) error {
 			s.Listen = nil
@@ -413,8 +440,10 @@ var keys = []key{
 				return fmt.Errorf("%s", strings.Join(bad, "; "))
 			}
 			return nil
-		}},
-	{name: "listen-allow", doc: "who besides this machine's owner may connect to a listener: a tailnet login, tag:name, or * for anyone on the tailnet; repeat it", list: true,
+		},
+	},
+	{
+		name: "listen-allow", doc: "who besides this machine's owner may connect to a listener: a tailnet login, tag:name, or * for anyone on the tailnet; repeat it", list: true,
 		get: func(s *Settings) []string { return slices.Clone(s.ListenAllow) },
 		set: func(s *Settings, v []string) error {
 			s.ListenAllow = nil
@@ -424,7 +453,8 @@ var keys = []key{
 				}
 			}
 			return nil
-		}},
+		},
+	},
 	boolKey("remote-updates", "let Kero on another machine that connects update the Kero app here to its version, which restarts it", func(s *Settings) *bool { return &s.RemoteUpdates }),
 	boolKey("git-status", "show the git branch and changes of each session", func(s *Settings) *bool { return &s.GitStatus }),
 	choiceKey("worktree-base", "what a session's own git worktree branches from: the repository's default branch, or the branch of the session you're in", func(s *Settings) *string { return &s.WorktreeBase }, "default", "current"),
@@ -432,7 +462,8 @@ var keys = []key{
 	choiceKey("diff-layout", "the changes panel's diffs: unified while the panel is narrow and side by side once it's wide, or always one", func(s *Settings) *string { return &s.DiffLayout }, "auto", "unified", "split"),
 	boolKey("wrap-lines", "wrap the long lines of the viewer's diffs and files rather than scrolling them sideways", func(s *Settings) *bool { return &s.WrapLines }),
 	boolKey("browser-block-ads", "block ads and trackers in browser panes, with the browser-filter-list lists", func(s *Settings) *bool { return &s.BlockAds }),
-	{name: "browser-filter-list", doc: "a filter list browser-block-ads blocks with: " + strings.Join(adListIDs(), ", ") + ", or a list's https URL; repeat it, and leave it empty for none", list: true,
+	{
+		name: "browser-filter-list", doc: "a filter list browser-block-ads blocks with: " + strings.Join(adListIDs(), ", ") + ", or a list's https URL; repeat it, and leave it empty for none", list: true,
 		get: func(s *Settings) []string {
 			if len(s.AdLists) == 0 {
 				return []string{""} // none, rather than the defaults
@@ -456,8 +487,10 @@ var keys = []key{
 				return fmt.Errorf("%s", strings.Join(bad, "; "))
 			}
 			return nil
-		}},
-	{name: "keybind", doc: "<keys>=<action>, over the defaults, as cmd+shift+d=pane.split.down; <keys>=unbind frees keys; see kero actions", list: true,
+		},
+	},
+	{
+		name: "keybind", doc: "<keys>=<action>, over the defaults, as cmd+shift+d=pane.split.down; <keys>=unbind frees keys; see kero actions", list: true,
 		get: func(s *Settings) []string {
 			var binds, frees []string
 			for _, a := range actions.All {
@@ -513,7 +546,8 @@ var keys = []key{
 				return fmt.Errorf("%s", strings.Join(bad, "; "))
 			}
 			return nil
-		}},
+		},
+	},
 }
 
 func keroThemeNames() []string {

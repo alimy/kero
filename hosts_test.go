@@ -24,8 +24,10 @@ import (
 func withHost(t *testing.T, a *App, name string) *host {
 	t.Helper()
 	addr, _ := remote.ParseAddr("me@" + name)
-	h := &host{name: name, cfg: settings.Host{Name: name, Addr: addr.String()}, addr: addr, conn: connReady,
-		info: proto.HostInfo{Hostname: name, OS: "linux", Arch: "amd64", Home: "/home/me", Kero: "2.1.0", Server: true}}
+	h := &host{
+		name: name, cfg: settings.Host{Name: name, Addr: addr.String()}, addr: addr, conn: connReady,
+		info: proto.HostInfo{Hostname: name, OS: "linux", Arch: "amd64", Home: "/home/me", Kero: "2.1.0", Server: true},
+	}
 	a.hosts = append(a.hosts, h)
 	a.set.Hosts = append(a.set.Hosts, h.cfg)
 	a.applied = a.set.Clone()

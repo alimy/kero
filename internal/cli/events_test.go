@@ -113,10 +113,14 @@ func TestEventLine(t *testing.T) {
 		e    event
 		want string
 	}{
-		{event{Event: "pane.status", Time: at, Session: "s1", Name: "api", Pane: "p1", From: "working", To: "waiting", Message: "Allow Bash?"},
-			"12:04:31  api p1  working → waiting  Allow Bash?"},
-		{event{Event: "pane.status", Time: at, Session: "s1", Name: "api", Pane: "p1", From: "idle", To: "exited", ExitCode: &one},
-			"12:04:31  api p1  idle → exited (1)"},
+		{
+			event{Event: "pane.status", Time: at, Session: "s1", Name: "api", Pane: "p1", From: "working", To: "waiting", Message: "Allow Bash?"},
+			"12:04:31  api p1  working → waiting  Allow Bash?",
+		},
+		{
+			event{Event: "pane.status", Time: at, Session: "s1", Name: "api", Pane: "p1", From: "idle", To: "exited", ExitCode: &one},
+			"12:04:31  api p1  idle → exited (1)",
+		},
 		{event{Event: "command.exited", Time: at, Session: "s1", Name: "api", Pane: "p1", ExitCode: &one}, "12:04:31  api p1  command exited 1"},
 		{event{Event: "session.created", Time: at, Session: "s1", Name: "api"}, "12:04:31  api  session created"},
 		{event{Event: "notice", Time: at, Session: "s1", Name: "api", Title: "Claude", Body: "Done"}, "12:04:31  api  notice: Claude: Done"},

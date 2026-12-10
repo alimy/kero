@@ -141,8 +141,10 @@ func handshake(ctx context.Context, tr io.ReadWriteCloser, a Addr, o Options) (*
 	// The handshake gives up with ctx: a host that never answers, as one
 	// whose ssh waits on a network that is gone, ends the transport.
 	stop := context.AfterFunc(ctx, func() { tr.Close() })
-	hello := proto.MuxHello{Kind: proto.KindMux, Mux: proto.MuxVersion, Version: proto.Version, App: o.App,
-		Compress: []string{deflate}, Client: o.Client}
+	hello := proto.MuxHello{
+		Kind: proto.KindMux, Mux: proto.MuxVersion, Version: proto.Version, App: o.App,
+		Compress: []string{deflate}, Client: o.Client,
+	}
 	b, _ := json.Marshal(hello)
 	if _, err := tr.Write(append(b, '\n')); err != nil {
 		if !stop() {

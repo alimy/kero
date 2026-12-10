@@ -509,8 +509,10 @@ func TestPasteImageSaysWhyNot(t *testing.T) {
 		want string
 	}{
 		{"a clipboard that could not be read", transfer.Data{}, "Couldn’t read the clipboard"},
-		{"a type no agent takes", transfer.New(transfer.NewItem(transfer.Bytes("image/avif", []byte("AVIF")))),
-			"AVIF isn’t supported. Copy it as PNG or JPEG"},
+		{
+			"a type no agent takes", transfer.New(transfer.NewItem(transfer.Bytes("image/avif", []byte("AVIF")))),
+			"AVIF isn’t supported. Copy it as PNG or JPEG",
+		},
 		{"an image that fails to read", transfer.New(transfer.NewItem(
 			transfer.Lazy(transfer.PNG, func() ([]byte, error) { return nil, errors.New("gone") }))), "gone"},
 		{"an empty image", transfer.New(transfer.NewItem(transfer.Bytes(transfer.PNG, nil))), "the image is empty"},

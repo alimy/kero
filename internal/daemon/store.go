@@ -114,8 +114,10 @@ func (s *session) saved() savedSession {
 	}
 	for _, p := range s.panes {
 		p.mu.Lock()
-		sp := savedPane{ID: p.info.ID, Dir: p.info.Dir, Command: p.info.Command, URL: p.info.URL,
-			Agent: p.info.AgentSession, Turn: p.info.Turn, Created: p.info.Created, Cols: p.info.Cols, Rows: p.info.Rows}
+		sp := savedPane{
+			ID: p.info.ID, Dir: p.info.Dir, Command: p.info.Command, URL: p.info.URL,
+			Agent: p.info.AgentSession, Turn: p.info.Turn, Created: p.info.Created, Cols: p.info.Cols, Rows: p.info.Rows,
+		}
 		if p.info.Browser() {
 			sp.Title = p.info.Title
 		}

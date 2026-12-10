@@ -3,7 +3,6 @@
 package daemon
 
 import (
-	"kero/internal/proto"
 	"maps"
 	"os"
 	"path/filepath"
@@ -13,6 +12,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"kero/internal/proto"
 )
 
 // A split that loses its source pane while it starts — the pane closes in

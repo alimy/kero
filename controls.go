@@ -379,7 +379,6 @@ func (a *App) searchPopup(key, value string, options []string, width float32, cu
 			})
 		})
 	})
-
 }
 
 // field styles a text field's frame, around its input.

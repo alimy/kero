@@ -52,9 +52,11 @@ func TestParseAddr(t *testing.T) {
 			t.Errorf("%q: read back %+v, %v", c.in, b, err)
 		}
 	}
-	for _, bad := range []string{"", "ftp://x", "-oProxyCommand=evil", "ssh://-x", "me:secret@host", "http://", "a b", "devbox/path", "http://x?kero=y", "host:port",
+	for _, bad := range []string{
+		"", "ftp://x", "-oProxyCommand=evil", "ssh://-x", "me:secret@host", "http://", "a b", "devbox/path", "http://x?kero=y", "host:port",
 		"host:0", "host:65536", "host:99999", "http://host:0", "host:99999999999999999999",
-		"dev$(id)box", "ssh://a;b@host", "x@host's", "host?kero=relative/kero", "host?kero=/opt/it's/kero", "wsl://Ubuntu;rm", "host?kero=C:", "host?kero=C:kero.exe", "host?kero=C:/a b/kero.exe", "host?kero=1:/kero"} {
+		"dev$(id)box", "ssh://a;b@host", "x@host's", "host?kero=relative/kero", "host?kero=/opt/it's/kero", "wsl://Ubuntu;rm", "host?kero=C:", "host?kero=C:kero.exe", "host?kero=C:/a b/kero.exe", "host?kero=1:/kero",
+	} {
 		if a, err := ParseAddr(bad); err == nil {
 			t.Errorf("%q read as %+v", bad, a)
 		}
@@ -221,8 +223,10 @@ func TestEncodedPowerShell(t *testing.T) {
 }
 
 func TestValidName(t *testing.T) {
-	for name, ok := range map[string]bool{"build": true, "build-2.lab": true, "a_b": true, "local": false, "LOCAL": false,
-		"": false, "-x": false, "a b": false, ".x": false, "x/y": false} {
+	for name, ok := range map[string]bool{
+		"build": true, "build-2.lab": true, "a_b": true, "local": false, "LOCAL": false,
+		"": false, "-x": false, "a b": false, ".x": false, "x/y": false,
+	} {
 		if ValidName(name) != ok {
 			t.Errorf("ValidName(%q) = %v", name, !ok)
 		}
@@ -457,8 +461,10 @@ func TestFlateConn(t *testing.T) {
 // Plain http:// carries Kero only to a tailnet peer, or through a tunnel
 // of this machine's.
 func TestTailnetAddr(t *testing.T) {
-	for ip, ok := range map[string]bool{"100.64.0.1": true, "100.127.255.254": true, "fd7a:115c:a1e0::1": true, "127.0.0.1": true, "::1": true,
-		"192.168.1.10": false, "10.0.0.1": false, "100.128.0.1": false, "8.8.8.8": false, "fe80::1": false} {
+	for ip, ok := range map[string]bool{
+		"100.64.0.1": true, "100.127.255.254": true, "fd7a:115c:a1e0::1": true, "127.0.0.1": true, "::1": true,
+		"192.168.1.10": false, "10.0.0.1": false, "100.128.0.1": false, "8.8.8.8": false, "fe80::1": false,
+	} {
 		if got := tailnetAddr(netip.MustParseAddr(ip)); got != ok {
 			t.Errorf("tailnetAddr(%s) = %v", ip, got)
 		}

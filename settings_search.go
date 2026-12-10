@@ -114,8 +114,10 @@ func searchEntries(shortcuts map[string]string) []searchEntry {
 	out := settingsIndex()
 	for _, act := range actions.All {
 		keys := actions.Keys(act, shortcuts)
-		out = append(out, searchEntry{"keyboard", strings.TrimSuffix(actionTitle(act.ID), "…"),
-			act.ID + " shortcut keybind " + act.Menu + " " + strings.ToLower(keys) + " " + actions.Glyphs(keys) + " " + actionWords[act.ID]})
+		out = append(out, searchEntry{
+			"keyboard", strings.TrimSuffix(actionTitle(act.ID), "…"),
+			act.ID + " shortcut keybind " + act.Menu + " " + strings.ToLower(keys) + " " + actions.Glyphs(keys) + " " + actionWords[act.ID],
+		})
 	}
 	return out
 }

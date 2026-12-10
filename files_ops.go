@@ -60,8 +60,10 @@ func (a *App) startCreate(s *proto.Session, pane, dir, rel string, folder bool) 
 
 // startRenameEntry puts the field for an entry's new name in its place.
 func (a *App) startRenameEntry(s *proto.Session, pane string, it fileItem) {
-	a.side.files.edit = &nameEdit{op: editRename, session: s.ID, pane: pane, host: a.hostOf(pane).name, dir: it.parent, rel: it.parentRel,
-		path: it.path, oldRel: it.rel, dirEnt: it.Dir, name: it.Name}
+	a.side.files.edit = &nameEdit{
+		op: editRename, session: s.ID, pane: pane, host: a.hostOf(pane).name, dir: it.parent, rel: it.parentRel,
+		path: it.path, oldRel: it.rel, dirEnt: it.Dir, name: it.Name,
+	}
 }
 
 // nameRow is the field the user types a name in, in the tree.

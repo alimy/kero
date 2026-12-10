@@ -20,9 +20,7 @@ import (
 	"kero/locales"
 )
 
-var (
-	hostIcon = glyph("f7-desktopcomputer")
-)
+var hostIcon = glyph("f7-desktopcomputer")
 
 // The sidebar is flat: groups, a remote host's tagged with its name (see
 // groupView). A host shows only by its groups, and has no row of its own
@@ -305,7 +303,7 @@ func (a *App) removeHostConfirmation(h *host) *confirmation {
 
 func (a *App) removeHost(name string) {
 	s := a.set.Clone()
-	var keep = s.Hosts[:0]
+	keep := s.Hosts[:0]
 	for _, h := range s.Hosts {
 		if !strings.EqualFold(h.Name, name) {
 			keep = append(keep, h)
@@ -529,6 +527,8 @@ func editorCommand(h *host, file string) []string {
 	if !h.windows() {
 		return []string{"sh", "-c", `exec ${VISUAL:-${EDITOR:-vi}} "$1"`, "sh", file}
 	}
-	return []string{"powershell.exe", "-NoProfile", "-Command",
-		`$e = if ($env:VISUAL) { $env:VISUAL } elseif ($env:EDITOR) { $env:EDITOR } else { 'edit' }; Invoke-Expression ($e + ' ' + ` + shell.PSQuote(shell.PSQuote(file)) + `)`}
+	return []string{
+		"powershell.exe", "-NoProfile", "-Command",
+		`$e = if ($env:VISUAL) { $env:VISUAL } elseif ($env:EDITOR) { $env:EDITOR } else { 'edit' }; Invoke-Expression ($e + ' ' + ` + shell.PSQuote(shell.PSQuote(file)) + `)`,
+	}
 }

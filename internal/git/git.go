@@ -253,8 +253,11 @@ func (r Repo) Status(ctx context.Context) (Status, error) {
 // none.
 func (r Repo) operation() string {
 	for _, op := range []struct{ file, name string }{
-		{"rebase-merge", "rebase"}, {"rebase-apply", "rebase"}, {"MERGE_HEAD", "merge"},
-		{"CHERRY_PICK_HEAD", "cherry-pick"}, {"REVERT_HEAD", "revert"},
+		{"rebase-merge", "rebase"},
+		{"rebase-apply", "rebase"},
+		{"MERGE_HEAD", "merge"},
+		{"CHERRY_PICK_HEAD", "cherry-pick"},
+		{"REVERT_HEAD", "revert"},
 	} {
 		if _, err := os.Stat(filepath.Join(r.GitDir, op.file)); err == nil {
 			return op.name

@@ -185,9 +185,11 @@ ambiguous one), 4 kerod unreachable.
 `
 
 // Commands lists the subcommands, which main sends here.
-var Commands = []string{"ls", "list", "new", "split", "send", "key", "prompt", "read", "capture", "wait", "events", "status", "diff",
+var Commands = []string{
+	"ls", "list", "new", "split", "send", "key", "prompt", "read", "capture", "wait", "events", "status", "diff",
 	"history", "resume", "rename", "focus", "close", "kill", "restart", "notify", "report", "projects", "skill", "hook", "daemon", "do", "actions", "config",
-	"browser", "hosts", "clients", "__bridge", "-H", "--host", "help", "--help", "-h", "version", "--version"}
+	"browser", "hosts", "clients", "__bridge", "-H", "--host", "help", "--help", "-h", "version", "--version",
+}
 
 // IsCommand reports whether an argument starts a command of the CLI, as
 // main tells them from the app's.
@@ -415,8 +417,10 @@ func run(args []string, host string) error {
 
 	case "new":
 		f, err := parse(args,
-			map[string]string{"p": "project", "project": "project", "n": "name", "name": "name", "d": "dir", "dir": "dir", "timeout": "timeout", "t": "timeout",
-				"u": "url", "url": "url", "worktree": "worktree", "base": "base"},
+			map[string]string{
+				"p": "project", "project": "project", "n": "name", "name": "name", "d": "dir", "dir": "dir", "timeout": "timeout", "t": "timeout",
+				"u": "url", "url": "url", "worktree": "worktree", "base": "base",
+			},
 			map[string]string{"f": "focus", "focus": "focus", "json": "json", "wait": "wait", "w": "wait"})
 		if err != nil {
 			return err
@@ -502,8 +506,10 @@ func run(args []string, host string) error {
 			return usageErr("kero split --url shows a page, and runs no command")
 		}
 		var s proto.Session
-		if err := c.Call("split", proto.CreateParams{Split: t.ref(), Direction: dir, Ratio: ratio, KeepFocus: !f.set["focus"],
-			Dir: f.vals["dir"], Command: command, URL: f.vals["url"]}, &s); err != nil {
+		if err := c.Call("split", proto.CreateParams{
+			Split: t.ref(), Direction: dir, Ratio: ratio, KeepFocus: !f.set["focus"],
+			Dir: f.vals["dir"], Command: command, URL: f.vals["url"],
+		}, &s); err != nil {
 			return err
 		}
 		pane := s.CreatedPane

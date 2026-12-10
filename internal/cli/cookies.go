@@ -147,8 +147,10 @@ func parseCookies(b []byte) ([]proto.Cookie, error) {
 		if strings.EqualFold(f[1], "TRUE") && !strings.HasPrefix(domain, ".") {
 			domain = "." + domain
 		}
-		out = append(out, proto.Cookie{Name: f[5], Value: f[6], Domain: domain, Path: f[2], Expires: exp,
-			HTTPOnly: httpOnly, Secure: strings.EqualFold(f[3], "TRUE"), SameSite: "Lax"})
+		out = append(out, proto.Cookie{
+			Name: f[5], Value: f[6], Domain: domain, Path: f[2], Expires: exp,
+			HTTPOnly: httpOnly, Secure: strings.EqualFold(f[3], "TRUE"), SameSite: "Lax",
+		})
 	}
 	return out, sc.Err()
 }

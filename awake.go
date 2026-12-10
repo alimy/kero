@@ -106,8 +106,10 @@ func (a *App) awakeCommands() []paletteItem {
 		if mode == a.set.KeepAwake {
 			continue
 		}
-		cmds = append(cmds, paletteItem{title: locales.AwakeTitle() + ": " + awakeModeName(mode),
-			words: en.AwakeTitle() + " " + awakeModeIn(en, mode) + " keep-computer-awake sleep caffeinate", run: func() { a.setKeepAwake(mode) }})
+		cmds = append(cmds, paletteItem{
+			title: locales.AwakeTitle() + ": " + awakeModeName(mode),
+			words: en.AwakeTitle() + " " + awakeModeIn(en, mode) + " keep-computer-awake sleep caffeinate", run: func() { a.setKeepAwake(mode) },
+		})
 	}
 	return cmds
 }

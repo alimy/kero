@@ -351,7 +351,8 @@ func ghosttyLook(th *terminal.Theme) *look {
 		shade, glow = 0.04, 0.2
 	}
 	l.base = ui.LinearGradient{Angle: 180, Oklab: true, Stops: []ui.GradientStop{
-		{Color: s.Oklch(max(bl-shade, 0), bc, bh), At: 0}, {Color: s.Oklch(max(bl-shade/2, 0), bc, bh), At: 1}}}
+		{Color: s.Oklch(max(bl-shade, 0), bc, bh), At: 0}, {Color: s.Oklch(max(bl-shade/2, 0), bc, bh), At: 1},
+	}}
 	l.glow = glowOf(accent.Alpha(glow))
 	return l
 }
